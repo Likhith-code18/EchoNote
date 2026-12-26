@@ -41,6 +41,18 @@ export function RecordingPanel({
   audioLevel, pending, hasBrowserMeter, onStart, onStop, onUploadWav, onTrySample, onModelChange, onLanguageChange,
 }: RecordingPanelProps) {
   const [title, setTitle] = useState('');
+  const [downloading, setDownloading] = useState(false);
+
+  useEffect(() => {
+    const download = () => setDownloading(true);
+    const ready = () => setDownloading(false);
+    window.addEventListener('echonote-model-download', download);
+    window.addEventListener('echonote-model-ready', ready);
+    return () => {
+      window.removeEventListener('echonote-model-download', download);
+      window.removeEventListener('echonote-model-ready', ready);
+    };
+  }, []);
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
   const [selectedMic, setSelectedMic] = useState('');
 
@@ -75,7 +87,7 @@ export function RecordingPanel({
   const isBusy = pending !== null;
   const pendingLabel = {
     starting: 'Starting…',
-    uploading: 'Transcribing…',
+    uploading: downloading ? 'Downloading model…' : 'Transcribing…',
     saving: 'Saving…',
     stopping: 'Finishing…',
   };
@@ -119,18 +131,18 @@ export function RecordingPanel({
               <span className="font-medium">Transcription mode</span>
               <select
                 className="rounded-xl border border-blue-200 bg-white/80 px-3 py-1.5 text-sm dark:border-blue-800 dark:bg-[#102340]"
-                value={config.local_whisper_model_size === 'large-v3-turbo' ? 'large-v3-turbo' : 'small'}
+                value={config.local_whisper_model_size === 'medium' ? 'medium' : 'small'}
                 disabled={locked}
                 aria-describedby="transcription-mode-help"
                 onChange={event => void onModelChange(event.target.value)}
               >
                 <option value="small">Quick Transcribe</option>
-                <option value="large-v3-turbo">High Accuracy</option>
+                <option value="medium">High Accuracy</option>
               </select>
             </label>
             <span id="transcription-mode-help" className="text-xs text-slate-600 dark:text-blue-200">
-              {config.local_whisper_model_size === 'large-v3-turbo'
-                ? 'Whisper Large V3 Turbo · About 760 MB on first use.'
+              {config.local_whisper_model_size === 'medium'
+                ? 'Whisper Medium · About 680 MB on first use.'
                 : 'Whisper Small · About 250 MB on first use.'}
             </span>
           </div>

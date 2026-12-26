@@ -41,7 +41,7 @@ for (const [filename, hash] of Object.entries({
   await writeFile(join(output, filename), bytes);
 }
 
-await copyFile(join(root, 'scripts/whisper-model-worker.mjs'), join(output, 'whisper-model-worker.mjs'));
+await copyFile(join(root, 'scripts/whisper-model-worker.mjs'), join(output, 'whisper-medium-worker.mjs'));
 const headers = (await readFile(join(root, 'pages-headers'), 'utf8')).replace(
   "connect-src 'self';",
   "connect-src 'self' https://huggingface.co https://*.cdn.hf.co https://*.hf.co https://*.huggingface.co;",

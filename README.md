@@ -10,13 +10,13 @@ Transcription System.
 The live demo is free and needs no sign-in. Choose **Try sample** to transcribe a short synthetic English WAV in the selected mode.
 
 - **Quick Transcribe** runs quantized multilingual Whisper Small and is selected by default. It downloads about 250 MB on first use.
-- **High Accuracy** runs quantized Whisper Large V3 Turbo. It downloads about 760 MB of model weights on first use. Use a desktop browser with enough memory and allow several minutes.
+- **High Accuracy** runs quantized Whisper Medium. It downloads about 680 MB of model weights on first use. Use a desktop browser with enough memory and allow several minutes.
 
 Both modes process audio on the device.
 
 The local FastAPI and React setup also defaults to Large V3 when using `STT_PROVIDER=local_whisper`. Existing environment settings take precedence.
 
-EchoNote builds on [OpenAI Whisper](https://github.com/openai/whisper). The browser uses ONNX Community conversions of [Whisper Small](https://huggingface.co/onnx-community/whisper-small) and [Large V3 Turbo](https://huggingface.co/onnx-community/whisper-large-v3-turbo) through [Transformers.js](https://github.com/huggingface/transformers.js).
+EchoNote builds on [OpenAI Whisper](https://github.com/openai/whisper). The browser uses ONNX conversions of [Whisper Small](https://huggingface.co/onnx-community/whisper-small) and [Whisper Medium](https://huggingface.co/Xenova/whisper-medium) through [Transformers.js](https://github.com/huggingface/transformers.js).
 
 ## Scope
 

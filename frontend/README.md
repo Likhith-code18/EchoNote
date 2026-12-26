@@ -13,9 +13,9 @@ at http://127.0.0.1:8000/. Use `npm run lint` and
 
 With Node 24 and dependencies installed using `npm ci`, run
 `npm run build:pages:large` to produce `dist-pages-large/`. This profile
-offers Whisper Small for Quick Transcribe and quantized Whisper Large V3 Turbo
+offers Whisper Small for Quick Transcribe and quantized Whisper Medium
 for High Accuracy. The browser downloads weights from Hugging Face on first
-use, about 250 MB for Small or 760 MB for Turbo. Audio and history stay on the
+use, about 250 MB for Small or 680 MB for Medium. Audio and history stay on the
 device. Try sample runs the included synthetic English WAV in the selected mode.
 
 Run `npm run build:pages` for the Small-only profile in `dist-pages/`.

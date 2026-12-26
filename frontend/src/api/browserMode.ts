@@ -2,14 +2,14 @@ import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
 
 export const largeBrowserModel = import.meta.env.MODE === 'pages-large';
 export const browserMode = import.meta.env.MODE === 'pages' || largeBrowserModel;
-type BrowserModel = 'small' | 'large-v3-turbo';
+type BrowserModel = 'small' | 'medium';
 
 export function modelLabel(model: NonNullable<SessionRecord['browser_model']>) {
-  return model === 'large-v3' || model === 'large-v3-turbo' ? 'High Accuracy' : 'Quick Transcribe';
+  return model === 'medium' || model === 'large-v3' || model === 'large-v3-turbo' ? 'High Accuracy' : 'Quick Transcribe';
 }
 
 function supportedModel(model: unknown): BrowserModel {
-  return largeBrowserModel && (model === 'large-v3' || model === 'large-v3-turbo') ? 'large-v3-turbo' : 'small';
+  return largeBrowserModel && (model === 'medium' || model === 'large-v3' || model === 'large-v3-turbo') ? 'medium' : 'small';
 }
 type Format = 'txt' | 'md' | 'json' | 'srt' | 'vtt';
 
@@ -42,15 +42,16 @@ let worker: { model: BrowserModel; engine: Worker } | undefined;
 function recognize(samples: Float32Array, language: string, model: BrowserModel): Promise<string> {
   if (worker?.model !== model) {
     worker?.engine.terminate();
-    const path = '/engine/whisper-model-worker.mjs';
+    const path = '/engine/whisper-medium-worker.mjs';
     worker = { model, engine: new Worker(path, { type: 'module' }) };
   }
   const { engine } = worker;
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), model === 'large-v3-turbo' ? 2_700_000 : 900_000);
+    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), model === 'medium' ? 2_700_000 : 900_000);
     function cleanup() {
       clearTimeout(timer);
+      window.dispatchEvent(new Event('echonote-model-ready'));
       engine.removeEventListener('message', receive);
       engine.removeEventListener('error', crash);
     }
@@ -61,8 +62,12 @@ function recognize(samples: Float32Array, language: string, model: BrowserModel)
       reject(new Error(message));
     }
     function crash() { fail('Could not start browser transcription. Reload and try again.'); }
-    function receive(event: MessageEvent<{ id: string; text?: string; error?: string }>) {
+    function receive(event: MessageEvent<{ id: string; text?: string; error?: string; downloading?: boolean }>) {
       if (event.data.id !== id) return;
+      if (event.data.downloading) {
+        window.dispatchEvent(new Event('echonote-model-download'));
+        return;
+      }
       if (event.data.error) { fail(event.data.error); return; }
       cleanup();
       resolve(event.data.text ?? '');
