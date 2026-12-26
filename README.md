@@ -7,16 +7,9 @@ Transcription System.
 
 [Open the live EchoNote demo](https://echonote-vercel.vercel.app/).
 
-The live demo is free and needs no sign-in. Choose **Try sample** to transcribe a short synthetic English WAV in the selected mode.
+The public demo accepts WAV uploads and browser microphone recordings without a sign-in. Its server sends audio to Groq for Whisper Large V3 transcription. The browser does not download model weights. Transcript history stays in the browser.
 
-- **Quick Transcribe** runs quantized multilingual Whisper Small and is selected by default. It downloads about 250 MB on first use.
-- **High Accuracy** runs quantized Whisper Medium. It downloads about 680 MB of model weights on first use. Use a desktop browser with enough memory and allow several minutes.
-
-Both modes process audio on the device.
-
-The local FastAPI and React setup also defaults to Large V3 when using `STT_PROVIDER=local_whisper`. Existing environment settings take precedence.
-
-EchoNote builds on [OpenAI Whisper](https://github.com/openai/whisper). The browser uses ONNX conversions of [Whisper Small](https://huggingface.co/onnx-community/whisper-small) and [Whisper Medium](https://huggingface.co/Xenova/whisper-medium) through [Transformers.js](https://github.com/huggingface/transformers.js).
+See the [frontend deployment instructions](frontend/README.md) for configuring the hosted transcription route.
 
 ## Scope
 

@@ -34,7 +34,6 @@ interface LiveMeetingViewProps {
   onStart: (title: string, deviceId?: string) => Promise<void>;
   onStop: () => Promise<void>;
   onUploadWav: (file: File, title?: string) => Promise<SessionRecord | null>;
-  onTrySample: () => Promise<void>;
   onModelChange: (model: string) => Promise<SttConfig | null>;
   onLanguageChange: (language: string) => Promise<SttConfig | null>;
 }
@@ -64,7 +63,6 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
   onStart,
   onStop,
   onUploadWav,
-  onTrySample,
   onModelChange,
   onLanguageChange,
 }) => {
@@ -143,7 +141,6 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
       onStart={onStart}
       onStop={onStop}
       onUploadWav={onUploadWav}
-      onTrySample={onTrySample}
       onModelChange={onModelChange}
       onLanguageChange={onLanguageChange}
     />

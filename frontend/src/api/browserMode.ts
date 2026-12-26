@@ -1,10 +1,14 @@
 import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
+import { encodeWav } from '../utils/wavRecorder';
+
+export const groqMode = import.meta.env.MODE === 'groq';
 
 export const largeBrowserModel = import.meta.env.MODE === 'pages-large';
-export const browserMode = import.meta.env.MODE === 'pages' || largeBrowserModel;
+export const browserMode = import.meta.env.MODE === 'pages' || largeBrowserModel || groqMode;
 type BrowserModel = 'small' | 'medium';
 
 export function modelLabel(model: NonNullable<SessionRecord['browser_model']>) {
+  if (model === 'groq-large-v3') return 'Transcription';
   return model === 'medium' || model === 'large-v3' || model === 'large-v3-turbo' ? 'High Accuracy' : 'Quick Transcribe';
 }
 
@@ -78,6 +82,20 @@ function recognize(samples: Float32Array, language: string, model: BrowserModel)
   });
 }
 
+async function recognizeWithGroq(samples: Float32Array, language: string): Promise<string> {
+  const pcm = Int16Array.from(samples, sample => Math.max(-1, Math.min(1, sample)) * 32767);
+  const response = await fetch('/api/transcribe', {
+    method: 'POST',
+    headers: { 'X-EchoNote-Language': language },
+    body: encodeWav(pcm, 16000),
+    signal: AbortSignal.timeout(35_000),
+  });
+  if (response.status === 429) throw new Error('The free transcription quota is busy. Try again later.');
+  if (!response.ok) throw new Error('Server transcription is temporarily unavailable.');
+  const payload: { text: string } = await response.json();
+  return payload.text;
+}
+
 async function decode(blob: Blob) {
   const context = new OfflineAudioContext(1, 1, 16000);
   const audio = await context.decodeAudioData(await blob.arrayBuffer());
@@ -93,7 +111,7 @@ function record(title: string, source: SessionRecord['source'], language = confi
   const rate = 16000;
   return {
     id: crypto.randomUUID(), title, source, status: 'recording', language,
-    browser_model: supportedModel(config.local_whisper_model_size),
+    browser_model: groqMode ? 'groq-large-v3' : supportedModel(config.local_whisper_model_size),
     created_at: new Date().toISOString(), duration_seconds: 0, word_count: 0, chunk_count: 0,
     avg_latency_ms: 0, transcript: '', segments: [], stitching_enabled: config.stt_deduplicate_overlaps,
     capture_config: { rate, duration: config.audio_chunk_duration_seconds, overlap: config.audio_chunk_overlap_seconds },
@@ -124,7 +142,9 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   const before = performance.now();
   let peak = 0;
   for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
-  const raw = peak >= 0.001 ? await recognize(audio, session.language, supportedModel(session.browser_model)) : '';
+  const raw = peak < 0.001 ? '' : groqMode
+    ? await recognizeWithGroq(audio, session.language)
+    : await recognize(audio, session.language, supportedModel(session.browser_model));
   const latency = Math.round(performance.now() - before);
   const words = tokens(raw);
   const previous = tokens(session.transcript).slice(-12).map(normalized);

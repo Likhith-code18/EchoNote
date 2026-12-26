@@ -16,7 +16,7 @@ With Node 24 and dependencies installed using `npm ci`, run
 offers Whisper Small for Quick Transcribe and quantized Whisper Medium
 for High Accuracy. The browser downloads weights from Hugging Face on first
 use, about 250 MB for Small or 680 MB for Medium. Audio and history stay on the
-device. Try sample runs the included synthetic English WAV in the selected mode.
+device.
 
 Run `npm run build:pages` for the Small-only profile in `dist-pages/`.
 Both builds contain the host-specific response headers. Serve the generated
@@ -34,3 +34,9 @@ Stop in the capture tab and wait for uploads
 before leaving. Reload and unmount release browser audio resources and
 request an incomplete stop. Unsent samples can be lost. See the [project guide](../README.md) for permissions,
 limits, retention, synthetic integration checks and deployment boundaries.
+
+## Hosted transcription build
+
+From this directory, run `npx tsc -b` and `npx vite build --mode groq --outDir dist-groq`.
+Deploy the generated site with `serverless/transcribe.mjs` copied into the deployment root as `api/transcribe.mjs`.
+Store `GROQ_API_KEY` as a server-only production secret on Vercel. The route accepts the production EchoNote origin.

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { browserMode, largeBrowserModel } from '../../api/browserMode';
+import { browserMode, groqMode, largeBrowserModel } from '../../api/browserMode';
 import { Save } from 'lucide-react';
 import type { SttConfig } from '../../types/stt';
 
@@ -157,11 +157,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             <div>
               <label htmlFor="whisperModel" className={fieldLabel}>
-                Whisper Model Size
+                {groqMode ? "Transcription engine" : "Whisper Model Size"}
               </label>
               <select
                 id="whisperModel"
-                value={whisperModel}
+                value={groqMode ? "large-v3" : whisperModel}
                 disabled={locked || browserMode}
                 onChange={(e) => setWhisperModel(e.target.value)}
                 className={fieldControl}
@@ -173,9 +173,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <option value="base">base</option>
                 <option value="small">small</option>
                 <option value="medium">medium</option>
-                <option value="large-v3">large-v3</option>
+                <option value="large-v3">{groqMode ? "EchoNote" : "large-v3"}</option>
               </select>
-              <p className="mt-2 text-xs text-slate-600 dark:text-blue-200">{browserMode ? (largeBrowserModel
+              <p className="mt-2 text-xs text-slate-600 dark:text-blue-200">{groqMode ? null : browserMode ? (largeBrowserModel
                 ? 'Change between Quick Transcribe and High Accuracy in the transcription workspace.'
                 : 'This build uses Whisper Small on your device.') : 'Applies when Whisper is active.'}</p>
             </div>

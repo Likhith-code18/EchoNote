@@ -125,10 +125,6 @@ function App() {
           onStart={echo.startMeeting}
           onStop={echo.stopMeeting}
           onUploadWav={handleUpload}
-          onTrySample={async () => {
-            const result = await echo.trySample();
-            if (result) setOpenedId(result.id);
-          }}
           onModelChange={model => echo.updateConfig({ local_whisper_model_size: model })}
           onLanguageChange={language => echo.updateConfig({ stt_language: language })}
         />

@@ -1,4 +1,4 @@
-import { browserMode } from '../../api/browserMode';
+import { browserMode, groqMode } from '../../api/browserMode';
 import React from 'react';
 import { AudioLines, Cpu, Layers, Mic, ShieldCheck } from 'lucide-react';
 
@@ -13,7 +13,7 @@ export const AboutView: React.FC = () => {
     {
       title: 'Where audio goes',
       description:
-        browserMode ? 'Audio is transcribed on this device. The site downloads the recognition model on first use.' : 'EchoNote sends audio to the transcription server. Depending on your workspace settings, an external service may process and retain audio and transcripts. Ask your administrator about retention before sharing sensitive material.',
+        groqMode ? 'Audio is processed by an external transcription service. Transcript history stays in this browser.' : browserMode ? 'Audio is transcribed on this device. The site downloads the recognition model on first use.' : 'EchoNote sends audio to the transcription server. Depending on your workspace settings, an external service may process and retain audio and transcripts. Ask your administrator about retention before sharing sensitive material.',
       icon: Layers,
     },
     {

@@ -6,7 +6,6 @@ import {
   getWebSocketUrl,
   startSession,
   stopSession,
-  transcribeSample,
   updateConfig,
   uploadAudioChunk,
   uploadWavFile,
@@ -341,7 +340,6 @@ export function useEchoNote() {
     startMeeting: handleStartMeeting,
     stopMeeting: handleStopMeeting,
     uploadWav: (file: File, title?: string) => handleFileTranscription(() => uploadWavFile(file, title)),
-    trySample: () => handleFileTranscription(transcribeSample),
     updateConfig: handleUpdateConfig,
     deleteSession: handleDeleteSession,
   };

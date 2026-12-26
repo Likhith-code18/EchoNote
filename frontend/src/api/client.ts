@@ -117,13 +117,6 @@ export async function uploadWavFile(
   });
 }
 
-export async function transcribeSample(): Promise<SessionRecord> {
-  const response = await fetch('/echonote-sample.wav');
-  if (!response.ok) throw new Error('Could not load the sample audio. Try again.');
-  const audio = await response.blob();
-  return localApi.file(new File([audio], 'echonote-sample.wav', { type: 'audio/wav' }), 'EchoNote sample', 'en');
-}
-
 export async function fetchSessions(): Promise<SessionRecord[]> {
   if (browserMode) return localApi.sessions();
   const res = await requestJson<{ sessions: SessionRecord[] }>('/api/sessions');

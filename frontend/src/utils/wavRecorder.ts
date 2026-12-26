@@ -46,7 +46,7 @@ class PcmSampler {
   }
 }
 
-function encodeWav(pcm: Int16Array, sampleRate: number): Blob {
+export function encodeWav(pcm: Int16Array, sampleRate: number): Blob {
   const dataLength = pcm.length * 2;
   const buffer = new ArrayBuffer(44 + dataLength);
   const view = new DataView(buffer);

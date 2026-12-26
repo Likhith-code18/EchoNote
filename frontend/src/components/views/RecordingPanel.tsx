@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, ChevronDown, Globe2, LoaderCircle, Mic, PenLine, Square, Sparkles, Upload } from 'lucide-react';
-import { browserMode, largeBrowserModel } from '../../api/browserMode';
+import { AudioLines, ChevronDown, Globe2, LoaderCircle, Mic, PenLine, Square, Upload } from 'lucide-react';
+import { groqMode, largeBrowserModel } from '../../api/browserMode';
 import { WaveformBars } from '../common/LiveVisualizer';
 import type { PendingAction, SessionRecord, SttConfig } from '../../types/stt';
 
@@ -16,7 +16,6 @@ interface RecordingPanelProps {
   onStart: (title: string, deviceId?: string) => Promise<void>;
   onStop: () => Promise<void>;
   onUploadWav: (file: File, title?: string) => Promise<SessionRecord | null>;
-  onTrySample: () => Promise<void>;
   onModelChange: (model: string) => Promise<SttConfig | null>;
   onLanguageChange: (language: string) => Promise<SttConfig | null>;
 }
@@ -38,7 +37,7 @@ const languages: Record<string, string> = {
 
 export function RecordingPanel({
   activeSession, hasTranscript, focusTitle, backendOnline, config,
-  audioLevel, pending, hasBrowserMeter, onStart, onStop, onUploadWav, onTrySample, onModelChange, onLanguageChange,
+  audioLevel, pending, hasBrowserMeter, onStart, onStop, onUploadWav, onModelChange, onLanguageChange,
 }: RecordingPanelProps) {
   const [title, setTitle] = useState('');
   const [downloading, setDownloading] = useState(false);
@@ -148,6 +147,11 @@ export function RecordingPanel({
           </div>
         )}
 
+        {groqMode && (
+          <p className="px-3 text-xs text-slate-600 dark:text-blue-200">
+            Audio is processed on a server.
+          </p>
+        )}
         <div className="panel-actions">
           <div className="input-tools">
             <input
@@ -170,11 +174,6 @@ export function RecordingPanel({
             >
               <Upload size={17} /> Upload WAV
             </button>
-            {browserMode && (
-              <button type="button" className="upload-button" disabled={locked} onClick={() => void onTrySample()}>
-                <Sparkles size={17} /> Try sample
-              </button>
-            )}
             <label className="panel-select source-select" title={microphones.length ? micName : 'Your browser will use the default microphone. Allow microphone access to see available inputs.'}>
               <AudioLines size={18} />
               <span className="max-w-[12ch] truncate">{micName}</span>
