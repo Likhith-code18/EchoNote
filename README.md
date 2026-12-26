@@ -9,7 +9,9 @@ Transcription System.
 
 The public demo accepts WAV uploads and browser microphone recordings without a sign-in. Its server sends audio to Groq for Whisper Large V3 transcription. The browser does not download model weights. Transcript history stays in the browser.
 
-Use **Text to Speech** to type or paste text, or **Read aloud** on a completed transcript. Choose a voice and speed before playing. Auto uses transcript language, writing system hints and browser language. For languages sharing a script, pick a matching voice manually. If no matching browser voice exists, EchoNote can read Kannada and 14 other Indian languages on device. Choose a Built-in voice explicitly for shared scripts (e.g. Marathi or Konkani). The first use fetches the [eSpeak NG CLI](https://github.com/ianmarmour/espeak-ng.js) (GPL-3.0-or-later, version 1.0.2) from jsDelivr, about 19 MB before compression. Text stays in the browser for built-in voices. Online voices may send text to their provider.
+Use **Text to Speech** to type or paste text, or **Read aloud** on a completed transcript. Choose a voice and speed before playing. Auto uses transcript language, writing system hints and browser language. For languages sharing a script, pick a matching voice manually. For Hindi, Bengali, Kannada, Tamil, Telugu, Malayalam, Gujarati, Marathi, Punjabi and Odia, select Satvik or Charvi from [Oomni Mithi Tiny](https://huggingface.co/Oomni/mithi-tiny) (Apache-2.0). Both also offer Indian English. Auto prefers Satvik for supported Indian scripts. Choose the language manually for shared scripts and use native spelling for best results. Initial playback downloads model and runtime files. The neural voices process text on the device.
+
+Basic voices use the [eSpeak NG CLI](https://github.com/ianmarmour/espeak-ng.js) (GPL-3.0-or-later, version 1.0.2) from jsDelivr. They cover five additional languages and provide a fallback when automatic neural playback fails. Online voices may send text to their provider.
 
 See the [frontend deployment instructions](frontend/README.md) for configuring the hosted transcription route.
 

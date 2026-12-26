@@ -35,3 +35,11 @@ test('automatic Indian voice selection with no device voice', () => {
     assert.equal(speechLanguage('', name, 'en-US'), tag);
   }
 });
+
+test('Indian scripts override stale hints while shared scripts retain language', () => {
+  assert.equal(speechLanguage('नमस्ते', 'kn', 'en-US'), 'hi');
+  assert.equal(speechLanguage('নমস্কার', 'hi', 'en-US'), 'bn');
+  assert.equal(speechLanguage('ನಮಸ್ಕಾರ', 'bn', 'en-US'), 'kn');
+  assert.equal(speechLanguage('নমস্কাৰ', 'as', 'en-US'), 'as');
+  assert.equal(speechLanguage('नमस्कार', 'mr', 'en-US'), 'mr');
+});

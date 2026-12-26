@@ -1,3 +1,4 @@
+import { neuralLanguages, speakers, neuralPlayer } from '../../utils/neuralVoice';
 import { indianVoices, playIndianVoice } from '../../utils/indianVoice';
 import { matchVoice, speechLanguage } from '../../utils/speech';
 import { useEffect, useRef, useState } from 'react';
@@ -19,11 +20,17 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
   const target = speechLanguage(text, language, navigator.language);
   const selected = voices.find(v => v.voiceURI === choice);
   const manual = choice.startsWith('built-in:') ? choice.slice(9) : '';
-  const voice = manual ? undefined : selected ?? matchVoice(voices, target);
+  const [progress, setProgress] = useState('');
+  const [model, requested] = choice.split(':');
+  const detected = target.split('-')[0].toLowerCase();
+  const speaker = speakers.find(id => id === model) ??
+    (!choice && detected !== 'en' && neuralLanguages.includes(detected) ? 'satvik' : undefined);
+  const neural = speaker ? requested || detected : '';
+  const voice = manual || speaker ? undefined : selected ?? matchVoice(voices, target);
   const code = manual || target.split('-')[0].toLowerCase();
-  const builtIn = !voice && Object.hasOwn(indianVoices, code) ? code : '';
-  const supported = native || !!builtIn;
-  const missing = !builtIn && !voice && voices.length > 0 && !!text.trim();
+  const builtIn = !speaker && !voice && Object.hasOwn(indianVoices, code) ? code : '';
+  const supported = native || !!builtIn || !!speaker;
+  const missing = !speaker && !builtIn && !voice && voices.length > 0 && !!text.trim();
 
   useEffect(() => {
     if (!native) return;
@@ -66,13 +73,27 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
     setError('');
     setState('playing');
 
-    if (builtIn) {
+    function basic(lang: string) {
+      player.current = playIndianVoice(lang, chunks, rate, message => {
+        player.current = null;
+        setState('idle');
+        setError(message ?? '');
+      });
+    }
+
+    if (speaker || builtIn) {
       try {
-        player.current = playIndianVoice(builtIn, chunks, rate, message => {
+        if (!speaker) basic(builtIn);
+        else player.current = neuralPlayer(neural, speaker, chunks, rate, message => {
+          if (message && !choice && indianVoices[neural]) {
+            setProgress('Using basic voice');
+            basic(neural);
+            return;
+          }
           player.current = null;
           setState('idle');
           setError(message ?? '');
-        });
+        }, setProgress);
       } catch {
         setState('idle');
         setError('Built-in voices need a browser with Web Audio support.');
@@ -98,6 +119,11 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
         if (current.current !== utterance) return;
         current.current = null;
         setState('idle');
+        if (!choice && indianVoices[code] && index === 1) {
+          setState('playing');
+          basic(code);
+          return;
+        }
         setError('Playback failed. Choose another voice or check your connection for online voices.');
       };
       current.current = utterance;
@@ -112,12 +138,21 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
     <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full" role="group" aria-label={editor ? 'Text playback' : 'Transcript playback'}>
       <label className="flex min-w-0 max-w-full items-center gap-2 text-xs text-slate-700 dark:text-blue-100">
         Voice
-        <select className={control + (editor ? ' w-56 min-w-0' : ' w-36 min-w-0')} value={manual ? choice : selected?.voiceURI ?? ''}
+        <select className={control + (editor ? ' w-56 min-w-0' : ' w-36 min-w-0')} value={choice}
           disabled={state !== 'idle'} onChange={event => { setChoice(event.target.value); setError(''); }}>
-          <option value="">Auto · {builtIn && !manual ? indianVoices[builtIn] : target}</option>
-          <optgroup label="Built-in · on device">
+          <option value="">Auto · {indianVoices[detected] ?? target}</option>
+          {speakers.map(id => (
+            <optgroup key={id} label={id === 'satvik' ? 'Satvik · Male' : 'Charvi · Female'}>
+              {neuralLanguages.map(lang => (
+                <option key={lang} value={id + ':' + lang}>
+                  {id === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[lang] ?? 'Indian English'}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          <optgroup label="Basic · on device">
             {Object.entries(indianVoices).map(([id, name]) =>
-              <option key={id} value={'built-in:' + id}>{name} · Built-in</option>)}
+              <option key={id} value={'built-in:' + id}>{name} · Basic</option>)}
           </optgroup>
           {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}{v.localService ? '' : ' · Online'}</option>)}
         </select>
@@ -146,6 +181,9 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
           {[0.75, 1, 1.25, 1.5, 2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
         </select>
       </label>
+      {speaker && <span role="status" className="order-last w-full text-xs">
+        {speaker === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[neural] ?? 'Indian English'} · {state === 'idle' ? 'Neural voice loads on first play. Text stays on your device.' : state === 'paused' ? 'Paused' : progress}
+      </span>}
       {builtIn && <span role="status" className="order-last w-full text-xs">Built-in {indianVoices[builtIn]} · {state === 'idle' ? 'First play loads voice files (up to 19 MB). Text stays on this device.' : state === 'paused' ? 'Paused' : 'Preparing or playing audio…'}</span>}
       {missing && <span role="status" className="order-last w-full text-xs">No {new Intl.DisplayNames('en', { type: 'language' }).of(target.split('-')[0]) ?? target} voice available. Add a speech voice in your device settings or choose another browser voice above.</span>}
       {voice && !voice.localService && !editor && <span className="w-full text-xs">Online voice · Your browser may send text to its voice provider.</span>}

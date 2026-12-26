@@ -18,9 +18,17 @@ export function speechLanguage(text: string, hint: string, fallback: string) {
     tag = name && codes.find(code => names.of(code)?.toLowerCase() === name) || '';
   }
   // Older recordings may have an empty language or the English default.
-  if (tag && !/^en(-|$)/.test(tag)) return tag;
+
   const sample = text.slice(0, 2000);
-  return scripts.find(([pattern]) => pattern.test(sample))?.[1] || tag || fallback;
+  const script = scripts.find(([pattern]) => pattern.test(sample))?.[1];
+  // Override stale transcript metadata, preserving languages sharing a script.
+  if (script && ['kn','hi','bn','gu','ml','pa','te','ta','or'].includes(script)) {
+    const family = tag.split('-')[0];
+    if (script === 'hi' && ['ne','mr','kok','sa'].includes(family)) return tag;
+    if (script === 'bn' && family === 'as') return tag;
+    return script;
+  }
+  return tag && !/^en(-|$)/.test(tag) ? tag : script || tag || fallback;
 }
 
 export function matchVoice<T extends {lang: string; localService: boolean}>(voices: T[], language: string) {

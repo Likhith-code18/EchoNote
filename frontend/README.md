@@ -40,3 +40,9 @@ limits, retention, synthetic integration checks and deployment boundaries.
 From this directory, run `npx tsc -b` and `npx vite build --mode groq --outDir dist-groq`.
 Deploy the generated site with `serverless/transcribe.mjs` copied into the deployment root as `api/transcribe.mjs`.
 Store `GROQ_API_KEY` as a server-only production secret on Vercel. The route accepts the production EchoNote origin.
+
+### On-device voices
+
+After building, run `python scripts/prepare-voices.py dist-groq` from this directory with Python 3.10+ in a fresh build. For development, target `public` instead. Serve the generated mithi directory including its license and attribution files. Keep .gz model files as raw gzip payloads. The worker decompresses them itself. The runtime fetches Pyodide 0.26.4 and ONNX Runtime Web 1.20.1 from jsDelivr. See vercel-voices.json for the live header configuration. The extra script permissions apply only to the model worker modules.
+
+The assets come from [Oomni's Apache-licensed demo](https://huggingface.co/spaces/Oomni/mithi-tiny-demo) and [model](https://huggingface.co/Oomni/mithi-tiny). See mithi/README.md, CREDITS.md, LICENSE and vendor licenses in the generated directory. The eSpeak component is GPL-3.0, with [source here](https://github.com/echogarden-project/espeak-ng-emscripten). EchoNote's MIT license covers its own code.
