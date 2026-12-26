@@ -1,3 +1,4 @@
+import { ReadAloud } from '../common/ReadAloud';
 import React, { useState } from 'react';
 import { Calendar, Clock, Download, FileText, Search, Trash2 } from 'lucide-react';
 import { getExportUrl } from '../../api/client';
@@ -193,6 +194,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </p>
                 )}
 
+                <ReadAloud key={selected.id} text={selected.transcript} language={selected.language} />
                 <div className="whitespace-pre-wrap py-1 text-[15px] leading-7 text-[#23395f] dark:text-[#d5e7ff]">
                   {selected.transcript || 'No speech detected in this session.'}
                 </div>

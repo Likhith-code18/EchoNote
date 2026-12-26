@@ -1,3 +1,4 @@
+import { ReadAloud } from '../common/ReadAloud';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -229,6 +230,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                {!activeSession && <ReadAloud key={displayedSession.id} text={displayedSession.transcript} language={displayedSession.language} />}
                 <button
                   type="button"
                   disabled={!displayedSession.transcript}
