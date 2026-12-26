@@ -1,3 +1,4 @@
+import { Workspace, Speaker } from '../common/Workspace';
 import { AskAI } from '../common/AskAI';
 import { groqMode } from '../../api/browserMode';
 import { ReadAloud } from '../common/ReadAloud';
@@ -91,6 +92,11 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
   if (!backendOnline) recordingNotice = 'Connection lost. Trying to reconnect…';
 
   const segments = displayedSession?.segments ?? [];
+  useEffect(() => {
+    const clear = () => setSearchQuery('');
+    window.addEventListener('echo:jump',clear);
+    return () => window.removeEventListener('echo:jump',clear);
+  }, []);
   const filteredSegments = searchQuery.trim()
     ? segments.filter((seg) =>
         seg.text.toLowerCase().includes(searchQuery.trim().toLowerCase()),
@@ -320,6 +326,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
       {displayedSession ? (
         <div className="transcript-stream soft-scroll px-4 md:px-6">
           <div className="mx-auto flex min-h-full max-w-4xl flex-col py-6 md:py-8">
+            {groqMode && <Workspace key={displayedSession.id} session={displayedSession} />}
             {/* Storage / Error Alerts */}
             {displayedSession?.volatile && (
               <p
@@ -425,7 +432,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
                 <AnimatePresence initial={false}>
                   {filteredSegments.map((seg) => (
                     <motion.article
-                      key={`${seg.index}-${seg.timestamp}`}
+                      key={`${seg.index}-${seg.timestamp}`} id={'speech-part-' + seg.index} tabIndex={-1}
                       initial={{ opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
@@ -446,6 +453,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
                           )}
                         </div>
 
+                        {groqMode && <Speaker key={displayedSession.id} id={displayedSession.id} part={seg} />}
                         {seg.latency_ms !== undefined && seg.latency_ms !== null && (
                           <span className="font-mono text-[11px] text-slate-500 dark:text-[#a8bfdf] tabular-nums">
                             {seg.latency_ms} ms

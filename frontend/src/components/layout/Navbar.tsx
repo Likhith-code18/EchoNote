@@ -1,3 +1,4 @@
+import { Install } from '../common/Install';
 import { Menu, Moon, PanelLeftOpen, Pause, Play, Sun } from 'lucide-react';
 import type { NavTabId, PendingAction } from '../../types/stt';
 
@@ -57,6 +58,7 @@ export function Navbar({
       >
         {ambientEnabled ? <Pause size={16} /> : <Play size={16} />}
       </button>
+      <Install />
       <div role="group" aria-label="Appearance" className="theme-switch">
         <button type="button" aria-pressed={!dark} aria-label="Light mode" title="Light mode"
           onClick={() => onThemeChange(false)}>

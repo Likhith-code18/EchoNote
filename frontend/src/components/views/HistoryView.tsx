@@ -1,3 +1,4 @@
+import { Workspace, Speaker } from '../common/Workspace';
 import { AskAI } from '../common/AskAI';
 import { groqMode } from '../../api/browserMode';
 import { ReadAloud } from '../common/ReadAloud';
@@ -197,6 +198,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </p>
                 )}
 
+            {groqMode && <Workspace key={selected.id} session={selected} />}
                 <ReadAloud key={selected.id} text={selected.transcript} language={selected.language || selected.detected_language || ''} />
                 <div className="whitespace-pre-wrap py-1 text-[15px] leading-7 text-[#23395f] dark:text-[#d5e7ff]">
                   {selected.transcript || 'No speech detected in this session.'}
@@ -213,7 +215,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <div className="soft-scroll max-h-72 space-y-2 overflow-y-auto pr-1">
                       {selected.segments.map((seg) => (
                         <div
-                          key={seg.index}
+                          key={seg.index} id={'speech-part-' + seg.index} tabIndex={-1}
                           className="rounded-2xl bg-[#f3f7ff] p-3.5 text-xs dark:bg-[#122747]"
                         >
                           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[#506489] dark:text-[#b1c6e8]">
@@ -222,7 +224,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                 ? `${seg.start_seconds.toFixed(3)}s – ${seg.end_seconds.toFixed(3)}s`
                                 : 'Timing unavailable'}
                             </span>
-                            {seg.latency_ms !== undefined && seg.latency_ms !== null && (
+                            {groqMode && <Speaker key={selected.id} id={selected.id} part={seg} />}
+                        {seg.latency_ms !== undefined && seg.latency_ms !== null && (
                               <span>{seg.latency_ms} ms</span>
                             )}
                           </div>

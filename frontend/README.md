@@ -35,6 +35,34 @@ before leaving. Reload and unmount release browser audio resources and
 request an incomplete stop. Unsent samples can be lost. See the [project guide](../README.md) for permissions,
 limits, retention, synthetic integration checks and deployment boundaries.
 
+## Study and meeting tools
+
+Open a completed transcript in **Transcribe** or **History**.
+
+- **Study Mode** creates a summary, revision notes, flip cards and multiple-choice questions with explanations and scoring. **Mind map** shares the study result. Select a topic to explore it.
+- **Translation** creates translated notes rather than a verbatim translation. Choose a notes language before generating. **Meeting assistant** extracts decisions, action items, owners and due dates. Blank fields mean the information was not returned.
+- **Download PDF** exports the current notes or meeting report as a paginated image-based PDF, which preserves browser-shaped Indic text. The text is not searchable. Download before leaving the view. Study results and quiz progress are temporary.
+- **Chapters** groups transcript segments using changes in vocabulary, transition phrases and elapsed time. Select a chapter to jump to its text. **Ask AI → Proof Mode** shows exact matching quotations returned for an answer. Matching text does not guarantee the interpretation is correct. Times are approximate segment starts, not word-level timestamps or links into stored audio.
+- New recordings use a local pitch-based speaker estimate per segment. Speaker numbers are anonymous, session-specific guesses. Similar voices, rapid turn-taking, noise and overlap can cause mistakes. Use the menu on each segment to correct it. Corrections stay in the current browser. Older transcripts can be labeled manually.
+- **Ask by voice** uses the mic inside Ask AI when not recording a session. Stop to submit or cancel to discard. The question sends automatically at 25 seconds, and the reply plays when browser permissions allow it. Voice questions use the transcription service, then Ask AI. You can replay answers with Read aloud.
+- **Install EchoNote** in the header opens the browser install prompt or device instructions. After a successful online visit, the app shell and this browser's saved History can work offline. Transcription, questions and generated materials require connectivity and available service quota.
+
+The study, translation and meeting buttons share the Ask AI service. Transcripts are sent on generation. Review output against the original. Long recordings use excerpts and requests over 120,000 bytes are rejected.
+
+
+### Run the public feature set locally
+
+Use the frontend directory, Node 24 and Python 3.10+. Set GROQ_API_KEY in the ignored project-root .env file. Never use a VITE_ prefix for secrets. With locked dependencies installed, run:
+
+```sh
+npx tsc -b
+npx vite build --mode groq --outDir dist-studio
+python scripts/prepare-voices.py dist-studio
+node --env-file=../.env scripts/local-studio.mjs dist-studio
+```
+
+Open http://127.0.0.1:4187/. The loopback server exposes only the built client and the two hosted-mode handlers. Use the last command to restart after a previous build. This configuration still uses Groq for audio and AI. The separate Python API workflow remains available. Run frontend checks with `node --test tests/*.test.mjs`.
+
 ## Hosted transcription build
 
 From this directory, run `npx tsc -b` and `npx vite build --mode groq --outDir dist-groq`.

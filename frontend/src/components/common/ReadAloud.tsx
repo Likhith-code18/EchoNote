@@ -6,7 +6,7 @@ import { Volume2 } from 'lucide-react';
 
 const control = 'rounded-lg border border-blue-200 bg-white/90 px-2.5 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-45 dark:border-blue-800 dark:bg-[#102443] dark:text-blue-100';
 
-export function ReadAloud({ text, language, editor = false, answer = false }: { text: string; language: string; editor?: boolean; answer?: boolean }) {
+export function ReadAloud({ text, language, editor = false, answer = false, autoPlay = false }: { autoPlay?: boolean; text: string; language: string; editor?: boolean; answer?: boolean }) {
   const [state, setState] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [rate, setRate] = useState(1);
   const [error, setError] = useState('');
@@ -150,6 +150,13 @@ export function ReadAloud({ text, language, editor = false, answer = false }: { 
     speakNext();
   }
 
+  const launch = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!autoPlay) return;
+    const timer = window.setTimeout(()=>launch.current?.click(), 120);
+    return () => clearTimeout(timer);
+  }, [autoPlay]);
+
   return (
     <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full" role="group" aria-label={answer ? 'Answer playback' : editor ? 'Text playback' : 'Transcript playback'}>
       {paired ? (
@@ -185,7 +192,7 @@ export function ReadAloud({ text, language, editor = false, answer = false }: { 
         </label>
       )}
       {state === 'idle' ? (
-        <button type="button" className={editor ? 'order-1 inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:ml-auto' : control + ' inline-flex items-center gap-1.5'} onClick={start} disabled={!supported || missing || !text.trim()}>
+        <button ref={launch} type="button" className={editor ? 'order-1 inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:ml-auto' : control + ' inline-flex items-center gap-1.5'} onClick={start} disabled={!supported || missing || !text.trim()}>
           <Volume2 size={15} aria-hidden="true" /> Read aloud
         </button>
       ) : (

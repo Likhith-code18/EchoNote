@@ -36,17 +36,30 @@ export default async function handler(request, response) {
     form.set('language', language.slice(0, 2).toLowerCase());
   }
   try {
-    const result = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}` },
-      body: form,
-      signal: AbortSignal.timeout(25_000),
-    });
+    const signal = AbortSignal.timeout(28000);
+    let result;
+    // A stale connection can be reset on the first upload. Retry once
+    // within the same time budget. Never retry quota or authentication errors.
+    for (let attempt=0;attempt<2;attempt++) {
+      try {
+        result = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + key },
+          body: form, signal,
+        });
+        if (![502,503,504].includes(result.status) || attempt) break;
+        await result.body?.cancel();
+      } catch(error) {
+        if (signal.aborted || attempt) throw error;
+      }
+    }
     if (result.status === 429) return response.status(429).end();
     if (!result.ok) return response.status(502).end();
-    const { text, language: detected } = await result.json();
+    const { text, language: detected, segments } = await result.json();
     if (typeof text !== 'string') return response.status(502).end();
-    return response.json({ text, language: typeof detected === 'string' ? detected : '' });
+    const parts = Array.isArray(segments) ? segments.filter(s=>typeof s.text==='string' && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end>s.start)
+      .map(({text,start,end})=>({text,start,end})) : [];
+    return response.json({ text, parts, language: typeof detected === 'string' ? detected : '' });
   } catch {
     return response.status(502).end();
   }

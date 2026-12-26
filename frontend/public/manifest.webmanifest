@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "EchoNote",
+  "short_name": "EchoNote",
+  "description": "Record, study and review your transcripts.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#2257dc",
+  "background_color": "#eff5ff",
+  "icons": [
+    {"src":"/echo-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/echo-512.png","type":"image/png","sizes":"512x512"}
+  ]
+}

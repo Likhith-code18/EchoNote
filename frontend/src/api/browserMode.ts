@@ -1,4 +1,5 @@
 import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
+import { speakerFor } from '../utils/workspace';
 import { encodeWav } from '../utils/wavRecorder';
 
 export const groqMode = import.meta.env.MODE === 'groq';
@@ -82,7 +83,7 @@ function recognize(samples: Float32Array, language: string, model: BrowserModel)
   });
 }
 
-async function recognizeWithGroq(samples: Float32Array, session: SessionRecord): Promise<string> {
+async function recognizeWithGroq(samples: Float32Array, session: SessionRecord) {
   const pcm = Int16Array.from(samples, sample => Math.max(-1, Math.min(1, sample)) * 32767);
   const response = await fetch('/api/transcribe', {
     method: 'POST',
@@ -92,11 +93,11 @@ async function recognizeWithGroq(samples: Float32Array, session: SessionRecord):
   });
   if (response.status === 429) throw new Error('The free transcription quota is busy. Try again later.');
   if (!response.ok) throw new Error('Server transcription is temporarily unavailable.');
-  const payload: { text: string; language?: string } = await response.json();
+  const payload: { text: string; language?: string; parts?: {text:string;start:number;end:number}[] } = await response.json();
   if (payload.text.trim() && payload.language && !session.detected_language) {
     session.detected_language = payload.language;
   }
-  return payload.text;
+  return payload;
 }
 
 async function decode(blob: Blob) {
@@ -145,9 +146,8 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   const before = performance.now();
   let peak = 0;
   for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
-  const raw = peak < 0.001 ? '' : groqMode
-    ? await recognizeWithGroq(audio, session)
-    : await recognize(audio, session.language, supportedModel(session.browser_model));
+  const result = peak >= 0.001 && groqMode ? await recognizeWithGroq(audio, session) : null;
+  const raw = peak < 0.001 ? '' : result?.text ?? await recognize(audio, session.language, supportedModel(session.browser_model));
   const latency = Math.round(performance.now() - before);
   const words = tokens(raw);
   const previous = tokens(session.transcript).slice(-12).map(normalized);
@@ -163,8 +163,23 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   const text = words.slice(skip).join(' ');
   session.duration_seconds = Math.max(session.duration_seconds, end);
   if (text) {
-    session.segments.push({ index: session.segments.length, chunk_index: index, text, raw_text: skip ? raw : null,
-      is_final: true, timestamp: new Date().toISOString(), start_seconds: start, end_seconds: end, latency_ms: latency });
+    const parts = result?.parts ?? [];
+    const timed = parts.length && tokens(parts.map(p=>p.text).join(' ')).join(' ') === words.join(' ')
+      && parts.every(p=>p.start>=0 && p.start<audio.length/settings.rate);
+    const windows = timed ? parts : [{text:raw,start:0,end:audio.length/settings.rate}];
+    let trim = skip;
+    for (const part of windows) {
+      const partWords = tokens(part.text);
+      const kept = partWords.slice(trim).join(' ');
+      const original = trim ? part.text : null;
+      trim = Math.max(0,trim-partWords.length);
+      if (!kept) continue;
+      const from = Math.floor(part.start*settings.rate);
+      const to = Math.min(audio.length,Math.ceil(part.end*settings.rate));
+      session.segments.push({ index:session.segments.length, chunk_index:index, text:kept, raw_text:original,
+        speaker:speakerFor(session,audio.subarray(from,to)), is_final:true, timestamp:new Date().toISOString(),
+        start_seconds:start+part.start,end_seconds:start+to/settings.rate,latency_ms:latency });
+    }
     session.avg_latency_ms = Math.round((session.avg_latency_ms * session.chunk_count + latency) / (session.chunk_count + 1));
     session.chunk_count++;
     session.transcript = [session.transcript, text].filter(Boolean).join(' ');
@@ -222,6 +237,7 @@ export const localApi = {
     return save(session);
   },
   delete(id: string) {
+    localStorage.removeItem('echo-labels-'+id);
     if (temporary.delete(id)) return;
     localStorage.setItem(historyKey, JSON.stringify(history().filter(item => item.id !== id)));
   },

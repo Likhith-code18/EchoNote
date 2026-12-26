@@ -7,6 +7,8 @@ Transcription System.
 
 [Open the live EchoNote demo](https://echonote-vercel.vercel.app/).
 
+Open a transcript to explore **Study Mode**, flashcards, quizzes, interactive mind maps, translated notes, meeting tasks, chapter navigation and PDF export. Ask a spoken question or inspect source passages in Proof Mode. See [features, limitations and local setup](frontend/README.md#study-and-meeting-tools).
+
 The public demo accepts WAV files, browser-decodable MP4 and WebM audio tracks, and browser microphone recordings without a sign-in. Its server sends audio to Groq for Whisper Large V3 transcription. The browser does not download transcription model weights. Transcript history stays in the browser.
 
 Open **Ask AI** in Transcribe or History to ask about the selected transcript, summarize a lesson, get suggestions or write a fictional story. Use **Read aloud** below an answer to hear just that answer. For Kannada, Hindi and Bengali, the reply uses the current question’s language even when the transcript or previous turn is in a different language. Choose Satvik or Charvi and set a speed before playing. Starting another answer stops the previous one. Playback uses the same on-device voice engine as Text to Speech.

@@ -15,6 +15,7 @@ export interface SttConfig {
 
 export interface TranscriptSegment {
   index: number;
+  speaker?: number;
   chunk_index?: number;
   text: string;
   raw_text?: string | null;
