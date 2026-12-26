@@ -19,3 +19,19 @@ test('prefer local, allow an online match, never substitute unrelated English', 
   assert.equal(matchVoice([english, online, local], 'hi-IN'), local);
   assert.equal(matchVoice([english], 'kn'), undefined);
 });
+
+import { indianVoices } from '../src/utils/indianVoice.ts';
+
+test('automatic Indian voice selection with no device voice', () => {
+  for (const [language, text] of Object.entries({
+    kn: 'ನಮಸ್ಕಾರ', hi: 'नमस्ते', te: 'నమస్కారం', ta: 'வணக்கம்', ml: 'നമസ്കാരം',
+    bn: 'নমস্কার', gu: 'નમસ્તે', pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ', or: 'ନମସ୍କାର',
+  })) {
+    const tag = speechLanguage(text, '', 'en-US');
+    assert.equal(tag, language);
+    assert.ok(indianVoices[tag]);
+  }
+  for (const [tag, name] of Object.entries(indianVoices)) {
+    assert.equal(speechLanguage('', name, 'en-US'), tag);
+  }
+});

@@ -9,10 +9,10 @@ const scripts: [RegExp, string][] = [
   [/\p{Script=Thai}/u, 'th'], [/\p{Script=Greek}/u, 'el'], [/\p{Script=Hebrew}/u, 'he'],
 ];
 
-const codes = 'en hi kn te ta ml bn gu mr pa or ur ne sa as sd si es fr it de pt nl ru uk pl cs sk ro hu tr ko ja zh ar fa id vi th he el sv da fi no ca ms bg sr hr sl lt lv et sw tl cy is az hy ka kk uz my km lo'.split(' ');
+const codes = 'en hi kn te ta ml bn gu mr pa or ur ne kok sa as sd si es fr it de pt nl ru uk pl cs sk ro hu tr ko ja zh ar fa id vi th he el sv da fi no ca ms bg sr hr sl lt lv et sw tl cy is az hy ka kk uz my km lo'.split(' ');
 export function speechLanguage(text: string, hint: string, fallback: string) {
   const name = hint.trim().toLowerCase().replaceAll('_', '-');
-  let tag = name === 'od' ? 'or' : name;
+  let tag = name === 'bengali' ? 'bn' : name === 'od' || name === 'oriya' ? 'or' : name;
   if (!/^[a-z]{2,3}(-[a-z0-9]+)*$/.test(tag) || tag === 'und') {
     const names = new Intl.DisplayNames('en', { type: 'language' });
     tag = name && codes.find(code => names.of(code)?.toLowerCase() === name) || '';

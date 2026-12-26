@@ -21,7 +21,7 @@ export function TextToSpeechView() {
         <div className="my-3 text-right text-xs text-slate-500 dark:text-blue-200">{text.length.toLocaleString()} characters</div>
         <ReadAloud text={text} language="" editor />
       </div>
-      <p className="mt-4 text-sm text-slate-600 dark:text-blue-200">Voices come from your browser. Online voices may send text to their provider.</p>
+      <p className="mt-4 text-sm text-slate-600 dark:text-blue-200">Choose a browser voice or a built-in Indian language voice. Online voices may send text to their provider.</p>
     </section>
   );
 }

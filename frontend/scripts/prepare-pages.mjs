@@ -43,8 +43,8 @@ for (const [filename, hash] of Object.entries({
 
 await copyFile(join(root, 'scripts/whisper-model-worker.mjs'), join(output, 'whisper-medium-worker.mjs'));
 const headers = (await readFile(join(root, 'pages-headers'), 'utf8')).replace(
-  "connect-src 'self';",
-  "connect-src 'self' https://huggingface.co https://*.cdn.hf.co https://*.hf.co https://*.huggingface.co;",
+  "connect-src 'self' ",
+  "connect-src 'self' https://huggingface.co https://*.cdn.hf.co https://*.hf.co https://*.huggingface.co ",
 );
 await writeFile(join(distribution, '_headers'), headers);
 // Generate both hosts' rules from the same policy.
