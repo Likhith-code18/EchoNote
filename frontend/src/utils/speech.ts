@@ -62,3 +62,14 @@ export function speechChunks(text: string): string[] {
   if (current.trim()) parts.push(current);
   return parts;
 }
+
+// Keep the displayed answer intact. Avoid reading Markdown decoration and
+// link destinations aloud while preserving numbers, operators and Indic marks.
+export function spokenAnswer(text: string): string {
+  return text
+    .replace(/\[([^\]\n]+)\]\(https?:\/\/[^)]+\)/g, '$1')
+    .replace(/^\s*(?:#{1,6}|[-*•>])\s+/gm, '')
+    .replace(/\*\*|__|`+/g, '')
+    .replace(/^\s*---+\s*$/gm, '')
+    .trim();
+}

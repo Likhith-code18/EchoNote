@@ -6,7 +6,7 @@ import { Volume2 } from 'lucide-react';
 
 const control = 'rounded-lg border border-blue-200 bg-white/90 px-2.5 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-45 dark:border-blue-800 dark:bg-[#102443] dark:text-blue-100';
 
-export function ReadAloud({ text, language, editor = false }: { text: string; language: string; editor?: boolean }) {
+export function ReadAloud({ text, language, editor = false, answer = false }: { text: string; language: string; editor?: boolean; answer?: boolean }) {
   const [state, setState] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [rate, setRate] = useState(1);
   const [error, setError] = useState('');
@@ -17,12 +17,13 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [choice, setChoice] = useState('');
-  const target = speechLanguage(text, language, navigator.language);
+  const target = answer && language ? language : speechLanguage(text, language, navigator.language);
   const selected = voices.find(v => v.voiceURI === choice);
   const manual = choice.startsWith('built-in:') ? choice.slice(9) : '';
   const [progress, setProgress] = useState('');
   const [model, requested] = choice.split(':');
   const detected = target.split('-')[0].toLowerCase();
+  const paired = answer && neuralLanguages.includes(detected) && detected !== 'en';
   const speaker = speakers.find(id => id === model) ??
     (!choice && detected !== 'en' && neuralLanguages.includes(detected) ? 'satvik' : undefined);
   const neural = speaker ? requested || detected : '';
@@ -41,18 +42,24 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
   }, [editor, speaker]);
 
   useEffect(() => {
-    if (!native) return;
+    if (paired || !native) return;
     const synth = window.speechSynthesis;
     const refresh = () => setVoices([...synth.getVoices()]);
     refresh();
     synth.addEventListener('voiceschanged', refresh);
     return () => synth.removeEventListener('voiceschanged', refresh);
-  }, [native]);
+  }, [paired, native]);
 
   useEffect(() => {
     setState('idle');
     setError('');
+    // All readers share the same worker and browser speech queue.
+    const interrupt = () => {
+      if (player.current || current.current) stop();
+    };
+    window.addEventListener('echonote:play', interrupt);
     return () => {
+      window.removeEventListener('echonote:play', interrupt);
       player.current?.stop();
       player.current = null;
       if (current.current) {
@@ -75,6 +82,7 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
   function start() {
     const content = text.trim();
     if (!supported || !content || current.current) return;
+    window.dispatchEvent(new Event('echonote:play'));
     const synth = window.speechSynthesis;
     const chunks = speechChunks(content);
     let index = 0;
@@ -93,14 +101,14 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
       try {
         if (!speaker) basic(builtIn);
         else player.current = neuralPlayer(neural, speaker, chunks, rate, message => {
-          if (message && !choice && indianVoices[neural]) {
+          if (message && !choice && !paired && indianVoices[neural]) {
             setProgress('Using basic voice');
             basic(neural);
             return;
           }
           player.current = null;
           setState('idle');
-          setError(message ?? '');
+          setError(message && paired ? 'Voice unavailable. Check your connection and try again.' : message ?? '');
         }, setProgress);
       } catch {
         setState('idle');
@@ -143,28 +151,39 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full" role="group" aria-label={editor ? 'Text playback' : 'Transcript playback'}>
-      <label className="flex min-w-0 max-w-full items-center gap-2 text-xs text-slate-700 dark:text-blue-100">
-        Voice
-        <select className={control + (editor ? ' w-56 min-w-0' : ' w-36 min-w-0')} value={choice}
-          disabled={state !== 'idle'} onChange={event => { setChoice(event.target.value); setError(''); }}>
-          <option value="">Auto · {indianVoices[detected] ?? target}</option>
-          {speakers.map(id => (
-            <optgroup key={id} label={id === 'satvik' ? 'Satvik · Male' : 'Charvi · Female'}>
-              {neuralLanguages.map(lang => (
-                <option key={lang} value={id + ':' + lang}>
-                  {id === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[lang] ?? 'Indian English'}
-                </option>
-              ))}
+    <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full" role="group" aria-label={answer ? 'Answer playback' : editor ? 'Text playback' : 'Transcript playback'}>
+      {paired ? (
+        <label className="flex items-center gap-1.5 text-xs">
+          <span className="sr-only">Voice</span>
+          <select className={control} value={choice || 'satvik:' + detected} disabled={state !== 'idle'}
+            onChange={event => { setChoice(event.target.value); setError(''); }}>
+            <option value={'satvik:' + detected}>Satvik</option>
+            <option value={'charvi:' + detected}>Charvi</option>
+          </select>
+        </label>
+      ) : (
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-xs text-slate-700 dark:text-blue-100">
+          Voice
+          <select className={control + (editor ? ' w-56 min-w-0' : ' w-36 min-w-0')} value={choice}
+            disabled={state !== 'idle'} onChange={event => { setChoice(event.target.value); setError(''); }}>
+            <option value="">Auto · {indianVoices[detected] ?? target}</option>
+            {speakers.map(id => (
+              <optgroup key={id} label={id === 'satvik' ? 'Satvik · Male' : 'Charvi · Female'}>
+                {neuralLanguages.map(lang => (
+                  <option key={lang} value={id + ':' + lang}>
+                    {id === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[lang] ?? 'Indian English'}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+            <optgroup label="Basic · on device">
+              {Object.entries(indianVoices).map(([id, name]) =>
+                <option key={id} value={'built-in:' + id}>{name} · Basic</option>)}
             </optgroup>
-          ))}
-          <optgroup label="Basic · on device">
-            {Object.entries(indianVoices).map(([id, name]) =>
-              <option key={id} value={'built-in:' + id}>{name} · Basic</option>)}
-          </optgroup>
-          {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}{v.localService ? '' : ' · Online'}</option>)}
-        </select>
-      </label>
+            {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}{v.localService ? '' : ' · Online'}</option>)}
+          </select>
+        </label>
+      )}
       {state === 'idle' ? (
         <button type="button" className={editor ? 'order-1 inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 sm:ml-auto' : control + ' inline-flex items-center gap-1.5'} onClick={start} disabled={!supported || missing || !text.trim()}>
           <Volume2 size={15} aria-hidden="true" /> Read aloud
@@ -189,7 +208,10 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
           {[0.75, 1, 1.25, 1.5, 2].map(speed => <option key={speed} value={speed}>{speed}×</option>)}
         </select>
       </label>
-      {speaker && <span role="status" className="order-last w-full text-xs">
+      {paired && <span role="status" className="order-last text-xs">
+        {indianVoices[detected]}{state !== 'idle' && ' · ' + (state === 'paused' ? 'Paused' : progress)}
+      </span>}
+      {!paired && speaker && <span role="status" className="order-last w-full text-xs">
         {speaker === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[neural] ?? 'Indian English'} · {state === 'idle' ? 'Voice files are cached after loading. Text stays on your device.' : state === 'paused' ? 'Paused' : progress}
       </span>}
       {builtIn && <span role="status" className="order-last w-full text-xs">Built-in {indianVoices[builtIn]} · {state === 'idle' ? 'First play loads voice files (up to 19 MB). Text stays on this device.' : state === 'paused' ? 'Paused' : 'Preparing or playing audio…'}</span>}

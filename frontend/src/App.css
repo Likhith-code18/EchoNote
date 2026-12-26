@@ -758,3 +758,15 @@ main:focus { outline: none; }
 .ask-panel small { display:block; line-height:1.4; }
 body:has(.echo-assistant) :is(.welcome,.session-workspace) { padding-bottom:max(76px,env(safe-area-inset-bottom)); }
 @media(max-width:600px) { .ask-panel textarea {font-size:16px} }
+
+.ask-log [aria-label="Answer playback"] {
+  margin:12px 0 18px; padding-top:10px; border-top:1px solid var(--ask-border);
+  gap:6px; color:var(--ask-muted);
+}
+.ask-log [aria-label="Answer playback"] :is(button,select) {
+  padding:6px 8px; min-height:34px; border-color:var(--ask-border);
+  background:var(--ask-soft); color:var(--ask-accent);
+}
+.ask-log [aria-label="Answer playback"] button { order:-1; }
+.ask-log [aria-label="Answer playback"] button:hover { border-color:var(--ask-accent); }
+.ask-log [aria-label="Answer playback"] label { color:var(--ask-muted); }

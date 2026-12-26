@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { ReadAloud } from './ReadAloud';
+import { spokenAnswer } from '../../utils/speech';
 import { createPortal } from 'react-dom';
 import { ArrowUp, BookOpen, Lightbulb, ListChecks, Sparkles, X, RotateCcw } from 'lucide-react';
 import type { SessionRecord } from '../../types/stt';
@@ -10,7 +12,7 @@ const prompts = [
   ['Write a story', 'Write a short fictional story inspired by the transcript.', Sparkles],
 ] as const;
 
-type Turn = {question:string; answer:string; note:string};
+type Turn = {question:string; answer:string; language:string; note:string};
 export function AskAI({session}: {session: SessionRecord | null}) {
   const [open,setOpen] = useState(false);
   const [draft,setDraft] = useState('');
@@ -61,7 +63,7 @@ export function AskAI({session}: {session: SessionRecord | null}) {
       }
       const result = await response.json();
       if (!result.answer) throw new Error();
-      if (!controller.signal.aborted) setTurns(previous=>[...previous,{question,answer:result.answer,
+      if (!controller.signal.aborted) setTurns(previous=>[...previous,{question,answer:result.answer,language:result.language || '',
         note:[result.excerptsOnly && 'Based on excerpts',result.partial && 'Answer cut short'].filter(Boolean).join(' · ')}]);
     } catch {
       if (!controller.signal.aborted) {
@@ -101,8 +103,9 @@ export function AskAI({session}: {session: SessionRecord | null}) {
         {turns.map((turn,i)=><article key={i}>
           <p className="ask-question" dir="auto">{turn.question}</p>
           {turn.note && <small>{turn.note}</small>}
-          <div className="whitespace-pre-wrap" dir="auto">{turn.answer.split(/(\*\*[^*]+\*\*)/g).map((part,k) =>
+          <div className="whitespace-pre-wrap" dir="auto" lang={turn.language || undefined}>{turn.answer.split(/(\*\*[^*]+\*\*)/g).map((part,k) =>
             k % 2 ? <strong key={k}>{part.slice(2,-2)}</strong> : part)}</div>
+          <ReadAloud answer text={spokenAnswer(turn.answer)} language={turn.language} />
         </article>)}
         {pending && <><p className="ask-question" dir="auto">{pending}</p><p role="status">Thinking…</p></>}
         {error && <p role="alert">{error}</p>}

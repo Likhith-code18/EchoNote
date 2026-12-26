@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { speechLanguage, matchVoice } from '../src/utils/speech.ts';
+import { speechLanguage, matchVoice, spokenAnswer } from '../src/utils/speech.ts';
 
 test('auto transcripts, script hints and explicit languages', () => {
   assert.equal(speechLanguage('Hola', 'spanish', 'en-US'), 'es');
@@ -60,4 +60,10 @@ test('keeps punctuation and complete phrases even with no space after a danda', 
   const text = 'नमस्ते।आज मौसम अच्छा है!\nಹೇಗಿದ್ದೀರಿ? ঠিক আছে।';
   assert.deepEqual(speechChunks(text), ['नमस्ते।','आज मौसम अच्छा है!\n','ಹೇಗಿದ್ದೀರಿ? ','ঠিক আছে।']);
   assert.deepEqual(speechChunks('ಕಾ'.repeat(160)), ['ಕಾ'.repeat(160)]);
+});
+
+test('spoken AI answer preserves words, punctuation and units without markup', () => {
+  assert.equal(spokenAnswer('**ಗುರಿ**\n- ವೇಗ 9.8 m/s²'), 'ಗುರಿ\nವೇಗ 9.8 m/s²');
+  assert.equal(spokenAnswer('## উত্তর\n[পড়ুন](https://example.com)'), 'উত্তর\nপড়ুন');
+  assert.equal(spokenAnswer('**गुरुत्वाकर्षण** पृथ्वी की ओर खींचता है।'), 'गुरुत्वाकर्षण पृथ्वी की ओर खींचता है।');
 });
