@@ -2,14 +2,14 @@ import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
 
 export const largeBrowserModel = import.meta.env.MODE === 'pages-large';
 export const browserMode = import.meta.env.MODE === 'pages' || largeBrowserModel;
-type BrowserModel = NonNullable<SessionRecord['browser_model']>;
+type BrowserModel = 'small' | 'large-v3-turbo';
 
-export function modelLabel(model: BrowserModel) {
-  return model === 'large-v3' ? 'High Accuracy' : 'Quick Transcribe';
+export function modelLabel(model: NonNullable<SessionRecord['browser_model']>) {
+  return model === 'large-v3' || model === 'large-v3-turbo' ? 'High Accuracy' : 'Quick Transcribe';
 }
 
 function supportedModel(model: unknown): BrowserModel {
-  return largeBrowserModel && model === 'large-v3' ? 'large-v3' : 'tiny';
+  return largeBrowserModel && (model === 'large-v3' || model === 'large-v3-turbo') ? 'large-v3-turbo' : 'small';
 }
 type Format = 'txt' | 'md' | 'json' | 'srt' | 'vtt';
 
@@ -42,13 +42,13 @@ let worker: { model: BrowserModel; engine: Worker } | undefined;
 function recognize(samples: Float32Array, language: string, model: BrowserModel): Promise<string> {
   if (worker?.model !== model) {
     worker?.engine.terminate();
-    const path = model === 'large-v3' ? '/engine/whisper-large-worker.mjs' : '/engine/whisper-worker.mjs';
+    const path = '/engine/whisper-model-worker.mjs';
     worker = { model, engine: new Worker(path, { type: 'module' }) };
   }
   const { engine } = worker;
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), model === 'large-v3' ? 2_700_000 : 240_000);
+    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), model === 'large-v3-turbo' ? 2_700_000 : 900_000);
     function cleanup() {
       clearTimeout(timer);
       engine.removeEventListener('message', receive);
@@ -69,7 +69,7 @@ function recognize(samples: Float32Array, language: string, model: BrowserModel)
     }
     engine.addEventListener('message', receive);
     engine.addEventListener('error', crash);
-    engine.postMessage({ id, samples, language }, [samples.buffer]);
+    engine.postMessage({ id, samples, language, model }, [samples.buffer]);
   });
 }
 
@@ -119,7 +119,7 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   const before = performance.now();
   let peak = 0;
   for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
-  const raw = peak >= 0.001 ? await recognize(audio, session.language, session.browser_model ?? 'tiny') : '';
+  const raw = peak >= 0.001 ? await recognize(audio, session.language, supportedModel(session.browser_model)) : '';
   const latency = Math.round(performance.now() - before);
   const words = tokens(raw);
   const previous = tokens(session.transcript).slice(-12).map(normalized);

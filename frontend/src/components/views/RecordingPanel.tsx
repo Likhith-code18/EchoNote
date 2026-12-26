@@ -119,19 +119,19 @@ export function RecordingPanel({
               <span className="font-medium">Transcription mode</span>
               <select
                 className="rounded-xl border border-blue-200 bg-white/80 px-3 py-1.5 text-sm dark:border-blue-800 dark:bg-[#102340]"
-                value={config.local_whisper_model_size === 'large-v3' ? 'large-v3' : 'tiny'}
+                value={config.local_whisper_model_size === 'large-v3-turbo' ? 'large-v3-turbo' : 'small'}
                 disabled={locked}
                 aria-describedby="transcription-mode-help"
                 onChange={event => void onModelChange(event.target.value)}
               >
-                <option value="tiny">Quick Transcribe</option>
-                <option value="large-v3">High Accuracy</option>
+                <option value="small">Quick Transcribe</option>
+                <option value="large-v3-turbo">High Accuracy</option>
               </select>
             </label>
             <span id="transcription-mode-help" className="text-xs text-slate-600 dark:text-blue-200">
-              {config.local_whisper_model_size === 'large-v3'
-                ? 'Whisper Large V3 · About 1.2 GB on first use. Allow several minutes.'
-                : 'Whisper Tiny · Faster to start on this device.'}
+              {config.local_whisper_model_size === 'large-v3-turbo'
+                ? 'Whisper Large V3 Turbo · About 760 MB on first use.'
+                : 'Whisper Small · About 250 MB on first use.'}
             </span>
           </div>
         )}
