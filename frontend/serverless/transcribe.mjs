@@ -28,6 +28,7 @@ export default async function handler(request, response) {
   const key = process.env.GROQ_API_KEY;
   if (!key) return response.status(503).end();
   const form = new FormData();
+  form.set('response_format', 'verbose_json');
   form.set('model', 'whisper-large-v3');
   form.set('file', new Blob([wav], { type: 'audio/wav' }), 'chunk.wav');
   const language = request.headers['x-echonote-language'];
@@ -43,9 +44,9 @@ export default async function handler(request, response) {
     });
     if (result.status === 429) return response.status(429).end();
     if (!result.ok) return response.status(502).end();
-    const { text } = await result.json();
+    const { text, language: detected } = await result.json();
     if (typeof text !== 'string') return response.status(502).end();
-    return response.json({ text });
+    return response.json({ text, language: typeof detected === 'string' ? detected : '' });
   } catch {
     return response.status(502).end();
   }

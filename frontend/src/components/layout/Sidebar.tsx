@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
-  AudioLines, FileText, History, Info, LayoutDashboard, PanelLeftClose, Plus,
+  AudioLines, Volume2, FileText, History, Info, LayoutDashboard, PanelLeftClose, Plus,
   Settings, X, type LucideIcon,
 } from 'lucide-react';
 import type { NavTabId, SessionRecord } from '../../types/stt';
@@ -92,6 +92,7 @@ export function Sidebar({
 
       <nav aria-label="Workspace" className="rail-nav">
         {navItem('live', 'Transcribe', AudioLines)}
+        {navItem('speech', 'Text to Speech', Volume2)}
         {navItem('dashboard', 'Overview', LayoutDashboard)}
         {navItem('history', 'History', History)}
       </nav>

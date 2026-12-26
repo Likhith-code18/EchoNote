@@ -1,4 +1,4 @@
-export type NavTabId = 'dashboard' | 'live' | 'history' | 'settings' | 'about';
+export type NavTabId = 'dashboard' | 'live' | 'speech' | 'history' | 'settings' | 'about';
 
 export type CaptureSource = 'browser' | 'microphone' | 'file_upload';
 
@@ -36,6 +36,7 @@ export interface SessionRecord {
   source: CaptureSource;
   browser_model?: 'groq-large-v3' | 'tiny' | 'large-v3' | 'small' | 'large-v3-turbo' | 'medium';
   language: string;
+  detected_language?: string;
   created_at: string;
   ended_at?: string | null;
   duration_seconds: number;

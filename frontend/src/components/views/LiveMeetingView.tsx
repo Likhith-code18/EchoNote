@@ -230,7 +230,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {!activeSession && <ReadAloud key={displayedSession.id} text={displayedSession.transcript} language={displayedSession.language} />}
+                {!activeSession && <ReadAloud key={displayedSession.id} text={displayedSession.transcript} language={displayedSession.language || displayedSession.detected_language || ''} />}
                 <button
                   type="button"
                   disabled={!displayedSession.transcript}

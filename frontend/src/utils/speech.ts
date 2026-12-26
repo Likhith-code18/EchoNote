@@ -1,0 +1,34 @@
+const scripts: [RegExp, string][] = [
+  [/\p{Script=Kannada}/u, 'kn'], [/\p{Script=Telugu}/u, 'te'],
+  [/\p{Script=Tamil}/u, 'ta'], [/\p{Script=Malayalam}/u, 'ml'],
+  [/\p{Script=Bengali}/u, 'bn'], [/\p{Script=Gujarati}/u, 'gu'],
+  [/\p{Script=Gurmukhi}/u, 'pa'], [/\p{Script=Oriya}/u, 'or'],
+  [/\p{Script=Devanagari}/u, 'hi'], [/\p{Script=Hangul}/u, 'ko'],
+  [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'],
+  [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Cyrillic}/u, 'ru'],
+  [/\p{Script=Thai}/u, 'th'], [/\p{Script=Greek}/u, 'el'], [/\p{Script=Hebrew}/u, 'he'],
+];
+
+const codes = 'en hi kn te ta ml bn gu mr pa or ur ne sa as sd si es fr it de pt nl ru uk pl cs sk ro hu tr ko ja zh ar fa id vi th he el sv da fi no ca ms bg sr hr sl lt lv et sw tl cy is az hy ka kk uz my km lo'.split(' ');
+export function speechLanguage(text: string, hint: string, fallback: string) {
+  const name = hint.trim().toLowerCase().replaceAll('_', '-');
+  let tag = name === 'od' ? 'or' : name;
+  if (!/^[a-z]{2,3}(-[a-z0-9]+)*$/.test(tag) || tag === 'und') {
+    const names = new Intl.DisplayNames('en', { type: 'language' });
+    tag = name && codes.find(code => names.of(code)?.toLowerCase() === name) || '';
+  }
+  // Older recordings may have an empty language or the English default.
+  if (tag && !/^en(-|$)/.test(tag)) return tag;
+  const sample = text.slice(0, 2000);
+  return scripts.find(([pattern]) => pattern.test(sample))?.[1] || tag || fallback;
+}
+
+export function matchVoice<T extends {lang: string; localService: boolean}>(voices: T[], language: string) {
+  const normalize = (tag: string) => tag.toLowerCase().replaceAll('_', '-');
+  const target = normalize(language);
+  const matches = voices.filter(v => normalize(v.lang).split('-')[0] === target.split('-')[0]);
+  return matches.find(v => v.localService && normalize(v.lang) === target)
+    ?? matches.find(v => v.localService)
+    ?? matches.find(v => normalize(v.lang) === target)
+    ?? matches[0];
+}

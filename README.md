@@ -9,6 +9,8 @@ Transcription System.
 
 The public demo accepts WAV uploads and browser microphone recordings without a sign-in. Its server sends audio to Groq for Whisper Large V3 transcription. The browser does not download model weights. Transcript history stays in the browser.
 
+Use **Text to Speech** to type or paste text, or **Read aloud** on a completed transcript. Choose a voice and speed before playing. Auto uses transcript language, writing system hints and browser language. For languages sharing a script, pick a matching voice manually. Voice availability varies by browser and device. Online voices may send text to their provider.
+
 See the [frontend deployment instructions](frontend/README.md) for configuring the hosted transcription route.
 
 ## Scope

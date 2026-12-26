@@ -1,4 +1,5 @@
 import './App.css';
+import { TextToSpeechView } from './components/views/TextToSpeechView';
 import { useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -129,6 +130,8 @@ function App() {
           onLanguageChange={language => echo.updateConfig({ stt_language: language })}
         />
       )}
+
+      {activeTab === 'speech' && <TextToSpeechView />}
 
       {activeTab === 'dashboard' && (
         <Dashboard

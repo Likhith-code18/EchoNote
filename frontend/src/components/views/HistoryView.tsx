@@ -194,7 +194,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </p>
                 )}
 
-                <ReadAloud key={selected.id} text={selected.transcript} language={selected.language} />
+                <ReadAloud key={selected.id} text={selected.transcript} language={selected.language || selected.detected_language || ''} />
                 <div className="whitespace-pre-wrap py-1 text-[15px] leading-7 text-[#23395f] dark:text-[#d5e7ff]">
                   {selected.transcript || 'No speech detected in this session.'}
                 </div>

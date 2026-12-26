@@ -82,17 +82,20 @@ function recognize(samples: Float32Array, language: string, model: BrowserModel)
   });
 }
 
-async function recognizeWithGroq(samples: Float32Array, language: string): Promise<string> {
+async function recognizeWithGroq(samples: Float32Array, session: SessionRecord): Promise<string> {
   const pcm = Int16Array.from(samples, sample => Math.max(-1, Math.min(1, sample)) * 32767);
   const response = await fetch('/api/transcribe', {
     method: 'POST',
-    headers: { 'X-EchoNote-Language': language },
+    headers: { 'X-EchoNote-Language': session.language },
     body: encodeWav(pcm, 16000),
     signal: AbortSignal.timeout(35_000),
   });
   if (response.status === 429) throw new Error('The free transcription quota is busy. Try again later.');
   if (!response.ok) throw new Error('Server transcription is temporarily unavailable.');
-  const payload: { text: string } = await response.json();
+  const payload: { text: string; language?: string } = await response.json();
+  if (payload.text.trim() && payload.language && !session.detected_language) {
+    session.detected_language = payload.language;
+  }
   return payload.text;
 }
 
@@ -143,7 +146,7 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   let peak = 0;
   for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
   const raw = peak < 0.001 ? '' : groqMode
-    ? await recognizeWithGroq(audio, session.language)
+    ? await recognizeWithGroq(audio, session)
     : await recognize(audio, session.language, supportedModel(session.browser_model));
   const latency = Math.round(performance.now() - before);
   const words = tokens(raw);
