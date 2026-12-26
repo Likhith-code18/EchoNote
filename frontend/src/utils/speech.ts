@@ -40,3 +40,25 @@ export function matchVoice<T extends {lang: string; localService: boolean}>(voic
     ?? matches.find(v => normalize(v.lang) === target)
     ?? matches[0];
 }
+
+// Preserve whitespace, punctuation and combining marks. Break long phrases
+// only between words, keeping the first phrase short for quick playback.
+export function speechChunks(text: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  for (const token of text.match(/[^\s।॥!?。！？]+[।॥!?。！？]*\s*|[।॥!?。！？]+\s*|\s+/gu) ?? []) {
+    if (current.trim() && current.length + token.length > (parts.length ? 128 : 72)) {
+      parts.push(current);
+      current = '';
+    }
+    current += token;
+    if (/[.!?।॥。！？]["'”’)]*\s*$/u.test(token) || /\n/u.test(token)) {
+      if (current.trim()) {
+        parts.push(current);
+        current = '';
+      }
+    }
+  }
+  if (current.trim()) parts.push(current);
+  return parts;
+}

@@ -43,3 +43,21 @@ test('Indian scripts override stale hints while shared scripts retain language',
   assert.equal(speechLanguage('নমস্কাৰ', 'as', 'en-US'), 'as');
   assert.equal(speechLanguage('नमस्कार', 'mr', 'en-US'), 'mr');
 });
+
+import { speechChunks } from '../src/utils/speech.ts';
+
+test('preserves Indian words and combining marks across the old 200-character boundary', () => {
+  for (const word of ['ಕನ್ನಡದಲ್ಲಿ', 'नमस्कार', 'বাংলাদেশ']) {
+    const text = (word + ' ').repeat(83) + word;
+    const pieces = speechChunks(text);
+    assert.ok(pieces.length > 2);
+    assert.equal(pieces.join(''), text);
+    for (const part of pieces) assert.ok(part.trim().split(' ').every(w => w === word));
+  }
+});
+
+test('keeps punctuation and complete phrases even with no space after a danda', () => {
+  const text = 'नमस्ते।आज मौसम अच्छा है!\nಹೇಗಿದ್ದೀರಿ? ঠিক আছে।';
+  assert.deepEqual(speechChunks(text), ['नमस्ते।','आज मौसम अच्छा है!\n','ಹೇಗಿದ್ದೀರಿ? ','ঠিক আছে।']);
+  assert.deepEqual(speechChunks('ಕಾ'.repeat(160)), ['ಕಾ'.repeat(160)]);
+});

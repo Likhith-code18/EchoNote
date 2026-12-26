@@ -1,6 +1,6 @@
-import { neuralLanguages, speakers, neuralPlayer } from '../../utils/neuralVoice';
+import { neuralLanguages, speakers, neuralPlayer, prepareVoice } from '../../utils/neuralVoice';
 import { indianVoices, playIndianVoice } from '../../utils/indianVoice';
-import { matchVoice, speechLanguage } from '../../utils/speech';
+import { matchVoice, speechLanguage, speechChunks } from '../../utils/speech';
 import { useEffect, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 
@@ -31,6 +31,14 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
   const builtIn = !speaker && !voice && Object.hasOwn(indianVoices, code) ? code : '';
   const supported = native || !!builtIn || !!speaker;
   const missing = !speaker && !builtIn && !voice && voices.length > 0 && !!text.trim();
+
+  useEffect(() => {
+    if (!editor && !speaker) return;
+    const network = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
+    if (network?.saveData) return;
+    const timer = window.setTimeout(prepareVoice, 100);
+    return () => clearTimeout(timer);
+  }, [editor, speaker]);
 
   useEffect(() => {
     if (!native) return;
@@ -68,7 +76,7 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
     const content = text.trim();
     if (!supported || !content || current.current) return;
     const synth = window.speechSynthesis;
-    const chunks = (content.match(/.{1,200}(?:\s|$)|.{1,200}/gsu) ?? [content]).filter(part => part.trim());
+    const chunks = speechChunks(content);
     let index = 0;
     setError('');
     setState('playing');
@@ -182,7 +190,7 @@ export function ReadAloud({ text, language, editor = false }: { text: string; la
         </select>
       </label>
       {speaker && <span role="status" className="order-last w-full text-xs">
-        {speaker === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[neural] ?? 'Indian English'} · {state === 'idle' ? 'Neural voice loads on first play. Text stays on your device.' : state === 'paused' ? 'Paused' : progress}
+        {speaker === 'satvik' ? 'Satvik' : 'Charvi'} · {indianVoices[neural] ?? 'Indian English'} · {state === 'idle' ? 'Voice files are cached after loading. Text stays on your device.' : state === 'paused' ? 'Paused' : progress}
       </span>}
       {builtIn && <span role="status" className="order-last w-full text-xs">Built-in {indianVoices[builtIn]} · {state === 'idle' ? 'First play loads voice files (up to 19 MB). Text stays on this device.' : state === 'paused' ? 'Paused' : 'Preparing or playing audio…'}</span>}
       {missing && <span role="status" className="order-last w-full text-xs">No {new Intl.DisplayNames('en', { type: 'language' }).of(target.split('-')[0]) ?? target} voice available. Add a speech voice in your device settings or choose another browser voice above.</span>}
