@@ -1,0 +1,199 @@
+import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
+
+export const largeBrowserModel = import.meta.env.MODE === 'pages-large';
+export const browserMode = import.meta.env.MODE === 'pages' || largeBrowserModel;
+const browserModel = largeBrowserModel ? 'large-v3' : 'tiny';
+type Format = 'txt' | 'md' | 'json' | 'srt' | 'vtt';
+
+const historyKey = 'echonote-browser-history';
+const settingsKey = 'echonote-browser-settings';
+
+function read<T>(key: string, fallback: T): T {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback; }
+  catch { return fallback; }
+}
+
+let config: SttConfig = {
+  stt_language: '', stt_deduplicate_overlaps: true,
+  audio_sample_rate_hz: 16000, audio_chunk_duration_seconds: 8, audio_chunk_overlap_seconds: 1,
+  ...(browserMode ? read(settingsKey, {}) : {}),
+  local_whisper_model_size: browserModel,
+};
+
+const activities: ActivityItem[] = [];
+const temporary = new Map<string, SessionRecord>();
+let active: SessionRecord | null = null;
+let expected = 0;
+let worker: Worker | undefined;
+
+function recognize(samples: Float32Array, language: string): Promise<string> {
+  const workerPath = largeBrowserModel ? '/engine/whisper-large-worker.mjs' : '/engine/whisper-worker.mjs';
+  worker ??= new Worker(new URL(workerPath, location.origin), { type: 'module' });
+  const engine = worker;
+  const id = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), largeBrowserModel ? 2_700_000 : 240_000);
+    function cleanup() {
+      clearTimeout(timer);
+      engine.removeEventListener('message', receive);
+      engine.removeEventListener('error', crash);
+    }
+    function fail(message: string) {
+      cleanup();
+      engine.terminate();
+      if (worker === engine) worker = undefined;
+      reject(new Error(message));
+    }
+    function crash() { fail('Could not start browser transcription. Reload and try again.'); }
+    function receive(event: MessageEvent<{ id: string; text?: string; error?: string }>) {
+      if (event.data.id !== id) return;
+      if (event.data.error) { fail(event.data.error); return; }
+      cleanup();
+      resolve(event.data.text ?? '');
+    }
+    engine.addEventListener('message', receive);
+    engine.addEventListener('error', crash);
+    engine.postMessage({ id, samples, language }, [samples.buffer]);
+  });
+}
+
+async function decode(blob: Blob) {
+  const context = new OfflineAudioContext(1, 1, 16000);
+  const audio = await context.decodeAudioData(await blob.arrayBuffer());
+  const mono = new Float32Array(audio.length);
+  for (let channel = 0; channel < audio.numberOfChannels; channel++) {
+    const data = audio.getChannelData(channel);
+    for (let i = 0; i < data.length; i++) mono[i] += data[i] / audio.numberOfChannels;
+  }
+  return mono;
+}
+
+function record(title: string, source: SessionRecord['source']): SessionRecord {
+  const rate = 16000;
+  return {
+    id: crypto.randomUUID(), title, source, status: 'recording', language: config.stt_language,
+    created_at: new Date().toISOString(), duration_seconds: 0, word_count: 0, chunk_count: 0,
+    avg_latency_ms: 0, transcript: '', segments: [], stitching_enabled: config.stt_deduplicate_overlaps,
+    capture_config: { rate, duration: config.audio_chunk_duration_seconds, overlap: config.audio_chunk_overlap_seconds },
+  };
+}
+
+function history() { return read<SessionRecord[]>(historyKey, []); }
+function save(session: SessionRecord, error?: string) {
+  session.status = error ? 'error' : 'completed';
+  session.error = error;
+  session.ended_at = new Date().toISOString();
+  try { localStorage.setItem(historyKey, JSON.stringify([session, ...history()])); }
+  catch {
+    session.volatile = true;
+    session.storage_warning = 'Browser storage is full or unavailable. Export before closing this tab.';
+    temporary.set(session.id, session);
+  }
+  activities.unshift({ id: session.id, title: 'Saved transcript', timestamp: session.ended_at, kind: 'success' });
+  return session;
+}
+
+const tokens = (text: string) => text.trim().split(/\s+/u).filter(Boolean);
+const normalized = (word: string) => word.normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}]/gu, '');
+async function add(session: SessionRecord, audio: Float32Array, index: number) {
+  const settings = session.capture_config!;
+  const start = index * (settings.duration - settings.overlap);
+  const end = start + audio.length / settings.rate;
+  const before = performance.now();
+  let peak = 0;
+  for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
+  const raw = peak >= 0.001 ? await recognize(audio, session.language) : '';
+  const latency = Math.round(performance.now() - before);
+  const words = tokens(raw);
+  const previous = tokens(session.transcript).slice(-12).map(normalized);
+  let skip = 0;
+  if (settings.overlap > 0 && session.stitching_enabled && session.segments.at(-1)?.chunk_index === index - 1) {
+    for (let count = Math.min(previous.length, words.length); count > 0; count--) {
+      if (previous.slice(-count).every((word, i) => word && word === normalized(words[i]))) {
+        skip = count;
+        break;
+      }
+    }
+  }
+  const text = words.slice(skip).join(' ');
+  session.duration_seconds = Math.max(session.duration_seconds, end);
+  if (text) {
+    session.segments.push({ index: session.segments.length, chunk_index: index, text, raw_text: skip ? raw : null,
+      is_final: true, timestamp: new Date().toISOString(), start_seconds: start, end_seconds: end, latency_ms: latency });
+    session.avg_latency_ms = Math.round((session.avg_latency_ms * session.chunk_count + latency) / (session.chunk_count + 1));
+    session.chunk_count++;
+    session.transcript = [session.transcript, text].filter(Boolean).join(' ');
+    session.word_count += words.length - skip;
+  }
+  return { text, raw_text: raw, latency_ms: latency, skipped: !text, session: structuredClone(session) };
+}
+
+export const localApi = {
+  status: () => ({ active_session: structuredClone(active), config: { ...config }, activities: activities.slice(0, 30) }),
+  sessions: () => [...temporary.values(), ...history()].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+  update(patch: Partial<SttConfig>) {
+    const next = { ...config, ...patch, local_whisper_model_size: browserModel };
+    if (next.audio_chunk_duration_seconds > 30 || next.audio_chunk_duration_seconds - next.audio_chunk_overlap_seconds < 0.25) {
+      throw new Error('Choose a window up to 30 seconds and a step of at least 0.25 seconds.');
+    }
+    config = next;
+    try { localStorage.setItem(settingsKey, JSON.stringify(next)); } catch { /* current tab only */ }
+    return config;
+  },
+  start(title: string) {
+    if (active) throw new Error('A recording is already running in this tab.');
+    active = record(title, 'browser');
+    expected = 0;
+    return structuredClone(active);
+  },
+  async chunk(id: string, blob: Blob, index: number) {
+    const session = active;
+    if (!session || session.id !== id || index !== expected) throw new Error('Recording session changed.');
+    const result = await add(session, await decode(blob), index);
+    if (active !== session) throw new Error('Recording closed.');
+    expected++;
+    return result;
+  },
+  stop(id: string, count: number, incomplete: boolean) {
+    if (!active || active.id !== id || (!incomplete && count !== expected)) throw new Error('Recording session changed.');
+    const session = active;
+    active = null;
+    return save(session, incomplete ? 'Recording interrupted. Some audio may be missing.' : undefined);
+  },
+  async file(file: File, title?: string) {
+    const samples = await decode(file);
+    const session = record(title || file.name, 'file_upload');
+    const { rate, duration, overlap } = session.capture_config!;
+    const window = Math.round(rate * duration);
+    const step = window - Math.round(rate * overlap);
+    for (let offset = 0, index = 0; offset < samples.length; offset += step, index++) {
+      const end = Math.min(offset + window, samples.length);
+      await add(session, samples.slice(offset, end), index);
+      if (end === samples.length) break;
+    }
+    return save(session);
+  },
+  delete(id: string) {
+    if (temporary.delete(id)) return;
+    localStorage.setItem(historyKey, JSON.stringify(history().filter(item => item.id !== id)));
+  },
+};
+
+function cueTime(seconds: number, separator: string) {
+  const ms = Math.round(seconds * 1000);
+  const time = [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60];
+  return time.map(value => String(value).padStart(2, '0')).join(':') + separator + String(ms % 1000).padStart(3, '0');
+}
+
+export function localExport(session: SessionRecord, format: Format) {
+  let text = session.transcript + '\n';
+  if (format === 'json') text = JSON.stringify(session, null, 2);
+  if (format === 'md') text = '# ' + session.title + '\n\n' + text;
+  if (format === 'vtt' || format === 'srt') {
+    const separator = format === 'srt' ? ',' : '.';
+    text = (format === 'vtt' ? 'WEBVTT\n\n' : '') + session.segments.map((item, index) =>
+      [String(index + 1), cueTime(item.start_seconds!, separator) + ' --> ' + cueTime(item.end_seconds!, separator), item.text].join('\n'),
+    ).join('\n\n');
+  }
+  return 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+}

@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@layer base {
+  html, body, #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-[#eef5ff] text-[#142955] antialiased selection:bg-blue-200 selection:text-blue-950 dark:bg-[#081329] dark:text-[#edf5ff] dark:selection:bg-blue-700 dark:selection:text-white;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
