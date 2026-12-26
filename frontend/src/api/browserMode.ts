@@ -208,7 +208,9 @@ export const localApi = {
   },
   async file(file: File, title?: string, language?: string) {
     const session = record(title || file.name, 'file_upload', language);
-    const samples = await decode(file);
+    const samples = await decode(file).catch(() => {
+      throw new Error('Could not read this audio track. Try another browser or upload a WAV file.');
+    });
     const { rate, duration, overlap } = session.capture_config!;
     const window = Math.round(rate * duration);
     const step = window - Math.round(rate * overlap);

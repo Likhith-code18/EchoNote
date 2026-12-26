@@ -104,7 +104,7 @@ export async function uploadWavFile(
   file: File,
   title?: string,
 ): Promise<SessionRecord> {
-  if (file.size > 25 * 1024 ** 2) throw new Error('Choose a WAV file up to 25 MiB.');
+  if (file.size > 25 * 1024 ** 2) throw new Error('Choose a file up to 25 MiB.');
   if (browserMode) return localApi.file(file, title);
   const form = new FormData();
   form.append('file', file);

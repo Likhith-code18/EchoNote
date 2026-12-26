@@ -158,7 +158,7 @@ export function RecordingPanel({
               type="file"
               hidden
               ref={filePicker}
-              accept=".wav,audio/wav"
+              accept={groqMode ? '.wav,.mp4,.webm,audio/wav,video/mp4,video/webm' : '.wav,audio/wav'}
               onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = '';
@@ -168,11 +168,11 @@ export function RecordingPanel({
             <button
               type="button"
               className="upload-button"
-              title="Upload a WAV file up to 25 MiB"
+              title={groqMode ? 'Upload WAV, MP4 or WebM up to 25 MiB' : 'Upload a WAV file up to 25 MiB'}
               disabled={locked}
               onClick={() => filePicker.current?.click()}
             >
-              <Upload size={17} /> Upload WAV
+              <Upload size={17} /> {groqMode ? 'Upload file' : 'Upload WAV'}
             </button>
             <label className="panel-select source-select" title={microphones.length ? micName : 'Your browser will use the default microphone. Allow microphone access to see available inputs.'}>
               <AudioLines size={18} />

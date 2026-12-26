@@ -1,3 +1,5 @@
+import { AskAI } from '../common/AskAI';
+import { groqMode } from '../../api/browserMode';
 import { ReadAloud } from '../common/ReadAloud';
 import React, { useState } from 'react';
 import { Calendar, Clock, Download, FileText, Search, Trash2 } from 'lucide-react';
@@ -37,6 +39,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
   return (
     <div className="@container flex flex-col gap-6 text-[#142955] dark:text-[#edf5ff]">
+      {groqMode && <AskAI key={selected?.id ?? 'help'} session={selected} />}
       <div className="flex flex-col justify-between gap-4 @2xl:flex-row @2xl:items-end">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">

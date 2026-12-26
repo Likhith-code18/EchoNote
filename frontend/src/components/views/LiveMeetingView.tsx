@@ -1,3 +1,5 @@
+import { AskAI } from '../common/AskAI';
+import { groqMode } from '../../api/browserMode';
 import { ReadAloud } from '../common/ReadAloud';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -48,7 +50,7 @@ function formatOffset(seconds: number): string {
 
 function sourceLabel(src: CaptureSource): string {
   if (src === 'browser' || src === 'microphone') return 'Microphone';
-  return 'WAV Upload';
+  return 'File upload';
 }
 
 export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
@@ -478,11 +480,12 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
           <h1>Turn speech <span>into text</span></h1>
           <p>
             {backendOnline
-              ? 'Record live audio or upload a WAV file to transcribe.'
+              ? groqMode ? 'Record audio or upload a WAV, MP4 or WebM file.' : 'Record live audio or upload a WAV file to transcribe.'
               : 'Reconnecting to EchoNote…'}
           </p>
         </section>
       )}
+      {groqMode && <AskAI key={displayedSession?.id ?? 'help'} session={displayedSession} />}
       {controls}
     </div>
   );
