@@ -2,7 +2,15 @@ import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
 
 export const largeBrowserModel = import.meta.env.MODE === 'pages-large';
 export const browserMode = import.meta.env.MODE === 'pages' || largeBrowserModel;
-const browserModel = largeBrowserModel ? 'large-v3' : 'tiny';
+type BrowserModel = NonNullable<SessionRecord['browser_model']>;
+
+export function modelLabel(model: BrowserModel) {
+  return model === 'large-v3' ? 'High Accuracy' : 'Quick Transcribe';
+}
+
+function supportedModel(model: unknown): BrowserModel {
+  return largeBrowserModel && model === 'large-v3' ? 'large-v3' : 'tiny';
+}
 type Format = 'txt' | 'md' | 'json' | 'srt' | 'vtt';
 
 const historyKey = 'echonote-browser-history';
@@ -13,26 +21,34 @@ function read<T>(key: string, fallback: T): T {
   catch { return fallback; }
 }
 
+const savedSettings = browserMode
+  ? read<Partial<SttConfig> & { browserModel?: BrowserModel }>(settingsKey, {})
+  : {};
+const { browserModel: savedModel, ...settings } = savedSettings;
+
 let config: SttConfig = {
   stt_language: '', stt_deduplicate_overlaps: true,
   audio_sample_rate_hz: 16000, audio_chunk_duration_seconds: 8, audio_chunk_overlap_seconds: 1,
-  ...(browserMode ? read(settingsKey, {}) : {}),
-  local_whisper_model_size: browserModel,
+  ...settings,
+  local_whisper_model_size: supportedModel(savedModel),
 };
 
 const activities: ActivityItem[] = [];
 const temporary = new Map<string, SessionRecord>();
 let active: SessionRecord | null = null;
 let expected = 0;
-let worker: Worker | undefined;
+let worker: { model: BrowserModel; engine: Worker } | undefined;
 
-function recognize(samples: Float32Array, language: string): Promise<string> {
-  const workerPath = largeBrowserModel ? '/engine/whisper-large-worker.mjs' : '/engine/whisper-worker.mjs';
-  worker ??= new Worker(new URL(workerPath, location.origin), { type: 'module' });
-  const engine = worker;
+function recognize(samples: Float32Array, language: string, model: BrowserModel): Promise<string> {
+  if (worker?.model !== model) {
+    worker?.engine.terminate();
+    const path = model === 'large-v3' ? '/engine/whisper-large-worker.mjs' : '/engine/whisper-worker.mjs';
+    worker = { model, engine: new Worker(path, { type: 'module' }) };
+  }
+  const { engine } = worker;
   const id = crypto.randomUUID();
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), largeBrowserModel ? 2_700_000 : 240_000);
+    const timer = window.setTimeout(() => fail('Transcription timed out. Try a smaller recording.'), model === 'large-v3' ? 2_700_000 : 240_000);
     function cleanup() {
       clearTimeout(timer);
       engine.removeEventListener('message', receive);
@@ -41,7 +57,7 @@ function recognize(samples: Float32Array, language: string): Promise<string> {
     function fail(message: string) {
       cleanup();
       engine.terminate();
-      if (worker === engine) worker = undefined;
+      if (worker?.engine === engine) worker = undefined;
       reject(new Error(message));
     }
     function crash() { fail('Could not start browser transcription. Reload and try again.'); }
@@ -68,10 +84,11 @@ async function decode(blob: Blob) {
   return mono;
 }
 
-function record(title: string, source: SessionRecord['source']): SessionRecord {
+function record(title: string, source: SessionRecord['source'], language = config.stt_language): SessionRecord {
   const rate = 16000;
   return {
-    id: crypto.randomUUID(), title, source, status: 'recording', language: config.stt_language,
+    id: crypto.randomUUID(), title, source, status: 'recording', language,
+    browser_model: supportedModel(config.local_whisper_model_size),
     created_at: new Date().toISOString(), duration_seconds: 0, word_count: 0, chunk_count: 0,
     avg_latency_ms: 0, transcript: '', segments: [], stitching_enabled: config.stt_deduplicate_overlaps,
     capture_config: { rate, duration: config.audio_chunk_duration_seconds, overlap: config.audio_chunk_overlap_seconds },
@@ -102,7 +119,7 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   const before = performance.now();
   let peak = 0;
   for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
-  const raw = peak >= 0.001 ? await recognize(audio, session.language) : '';
+  const raw = peak >= 0.001 ? await recognize(audio, session.language, session.browser_model ?? 'tiny') : '';
   const latency = Math.round(performance.now() - before);
   const words = tokens(raw);
   const previous = tokens(session.transcript).slice(-12).map(normalized);
@@ -132,12 +149,13 @@ export const localApi = {
   status: () => ({ active_session: structuredClone(active), config: { ...config }, activities: activities.slice(0, 30) }),
   sessions: () => [...temporary.values(), ...history()].sort((a, b) => b.created_at.localeCompare(a.created_at)),
   update(patch: Partial<SttConfig>) {
-    const next = { ...config, ...patch, local_whisper_model_size: browserModel };
+    const next = { ...config, ...patch };
+    next.local_whisper_model_size = supportedModel(next.local_whisper_model_size);
     if (next.audio_chunk_duration_seconds > 30 || next.audio_chunk_duration_seconds - next.audio_chunk_overlap_seconds < 0.25) {
       throw new Error('Choose a window up to 30 seconds and a step of at least 0.25 seconds.');
     }
     config = next;
-    try { localStorage.setItem(settingsKey, JSON.stringify(next)); } catch { /* current tab only */ }
+    try { localStorage.setItem(settingsKey, JSON.stringify({ ...next, browserModel: next.local_whisper_model_size })); } catch { /* current tab only */ }
     return config;
   },
   start(title: string) {
@@ -160,9 +178,9 @@ export const localApi = {
     active = null;
     return save(session, incomplete ? 'Recording interrupted. Some audio may be missing.' : undefined);
   },
-  async file(file: File, title?: string) {
+  async file(file: File, title?: string, language?: string) {
+    const session = record(title || file.name, 'file_upload', language);
     const samples = await decode(file);
-    const session = record(title || file.name, 'file_upload');
     const { rate, duration, overlap } = session.capture_config!;
     const window = Math.round(rate * duration);
     const step = window - Math.round(rate * overlap);

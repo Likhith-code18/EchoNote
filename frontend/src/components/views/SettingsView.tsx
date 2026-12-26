@@ -176,7 +176,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <option value="large-v3">large-v3</option>
               </select>
               <p className="mt-2 text-xs text-slate-600 dark:text-blue-200">{browserMode ? (largeBrowserModel
-                ? 'Whisper Large V3 runs on this device. The first transcription downloads about 1.2 GB and can take several minutes.'
+                ? 'Change between Quick Transcribe and High Accuracy in the transcription workspace.'
                 : 'This public version uses the Tiny model on your device.') : 'Applies when Whisper is active.'}</p>
             </div>
           </div>

@@ -7,7 +7,12 @@ Transcription System.
 
 [Open the live EchoNote demo](https://echonote-vercel.vercel.app/).
 
-The live demo runs quantized Whisper Large V3 in the browser without a sign-in. The first transcription downloads about 1.2 GB of model weights. Use a desktop browser with enough memory and allow several minutes for a first run. Audio stays on the device.
+The live demo is free and needs no sign-in. Choose **Try sample** to transcribe a short synthetic English WAV in the selected mode.
+
+- **Quick Transcribe** runs Whisper Tiny and is selected by default.
+- **High Accuracy** runs quantized Whisper Large V3. It downloads about 1.2 GB of model weights on first use. Use a desktop browser with enough memory and allow several minutes.
+
+Both modes process audio on the device.
 
 The local FastAPI and React setup also defaults to Large V3 when using `STT_PROVIDER=local_whisper`. Existing environment settings take precedence.
 

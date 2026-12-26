@@ -13,9 +13,10 @@ at http://127.0.0.1:8000/. Use `npm run lint` and
 
 With Node 24 and dependencies installed using `npm ci`, run
 `npm run build:pages:large` to produce `dist-pages-large/`. This profile
-uses the quantized Whisper Large V3 checkpoint in a worker. It downloads
-about 1.2 GB of weights from Hugging Face on first use and benefits from a
-desktop browser with sufficient memory. The static host serves the app and
+bundles Whisper Tiny for Quick Transcribe and also offers High Accuracy with
+quantized Whisper Large V3. High Accuracy loads about 1.2 GB of weights from
+Hugging Face and benefits from a desktop browser with sufficient memory.
+Try sample transcribes the included synthetic English WAV in the selected mode. The static host serves the app and
 runtime. Audio is processed on the device, and browser history stays local.
 
 Run `npm run build:pages` for the smaller Tiny profile in `dist-pages/`.

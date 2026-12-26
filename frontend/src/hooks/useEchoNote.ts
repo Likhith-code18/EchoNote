@@ -6,6 +6,7 @@ import {
   getWebSocketUrl,
   startSession,
   stopSession,
+  transcribeSample,
   updateConfig,
   uploadAudioChunk,
   uploadWavFile,
@@ -270,12 +271,12 @@ export function useEchoNote() {
     }
   }, [activeSession, refreshAll]);
 
-  const handleUploadWav = useCallback(
-    async (file: File, title?: string): Promise<SessionRecord | null> => {
+  const handleFileTranscription = useCallback(
+    async (transcribe: () => Promise<SessionRecord>): Promise<SessionRecord | null> => {
       setError(null);
       setPending('uploading');
       try {
-        const session = await uploadWavFile(file, title);
+        const session = await transcribe();
         setLatestSession(session);
         await refreshAll();
         return session;
@@ -339,7 +340,8 @@ export function useEchoNote() {
     refreshAll,
     startMeeting: handleStartMeeting,
     stopMeeting: handleStopMeeting,
-    uploadWav: handleUploadWav,
+    uploadWav: (file: File, title?: string) => handleFileTranscription(() => uploadWavFile(file, title)),
+    trySample: () => handleFileTranscription(transcribeSample),
     updateConfig: handleUpdateConfig,
     deleteSession: handleDeleteSession,
   };

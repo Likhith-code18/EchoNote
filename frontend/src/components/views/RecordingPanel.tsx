@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, ChevronDown, Globe2, LoaderCircle, Mic, PenLine, Square, Upload } from 'lucide-react';
+import { AudioLines, ChevronDown, Globe2, LoaderCircle, Mic, PenLine, Square, Sparkles, Upload } from 'lucide-react';
+import { browserMode, largeBrowserModel } from '../../api/browserMode';
 import { WaveformBars } from '../common/LiveVisualizer';
 import type { PendingAction, SessionRecord, SttConfig } from '../../types/stt';
 
@@ -15,6 +16,8 @@ interface RecordingPanelProps {
   onStart: (title: string, deviceId?: string) => Promise<void>;
   onStop: () => Promise<void>;
   onUploadWav: (file: File, title?: string) => Promise<SessionRecord | null>;
+  onTrySample: () => Promise<void>;
+  onModelChange: (model: string) => Promise<SttConfig | null>;
   onLanguageChange: (language: string) => Promise<SttConfig | null>;
 }
 
@@ -35,7 +38,7 @@ const languages: Record<string, string> = {
 
 export function RecordingPanel({
   activeSession, hasTranscript, focusTitle, backendOnline, config,
-  audioLevel, pending, hasBrowserMeter, onStart, onStop, onUploadWav, onLanguageChange,
+  audioLevel, pending, hasBrowserMeter, onStart, onStop, onUploadWav, onTrySample, onModelChange, onLanguageChange,
 }: RecordingPanelProps) {
   const [title, setTitle] = useState('');
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
@@ -110,6 +113,29 @@ export function RecordingPanel({
           </label>
         </div>
 
+        {largeBrowserModel && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 text-sm text-slate-700 dark:text-blue-100">
+            <label className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">Transcription mode</span>
+              <select
+                className="rounded-xl border border-blue-200 bg-white/80 px-3 py-1.5 text-sm dark:border-blue-800 dark:bg-[#102340]"
+                value={config.local_whisper_model_size === 'large-v3' ? 'large-v3' : 'tiny'}
+                disabled={locked}
+                aria-describedby="transcription-mode-help"
+                onChange={event => void onModelChange(event.target.value)}
+              >
+                <option value="tiny">Quick Transcribe</option>
+                <option value="large-v3">High Accuracy</option>
+              </select>
+            </label>
+            <span id="transcription-mode-help" className="text-xs text-slate-600 dark:text-blue-200">
+              {config.local_whisper_model_size === 'large-v3'
+                ? 'Whisper Large V3 · About 1.2 GB on first use. Allow several minutes.'
+                : 'Whisper Tiny · Faster to start on this device.'}
+            </span>
+          </div>
+        )}
+
         <div className="panel-actions">
           <div className="input-tools">
             <input
@@ -132,6 +158,11 @@ export function RecordingPanel({
             >
               <Upload size={17} /> Upload WAV
             </button>
+            {browserMode && (
+              <button type="button" className="upload-button" disabled={locked} onClick={() => void onTrySample()}>
+                <Sparkles size={17} /> Try sample
+              </button>
+            )}
             <label className="panel-select source-select" title={microphones.length ? micName : 'Your browser will use the default microphone. Allow microphone access to see available inputs.'}>
               <AudioLines size={18} />
               <span className="max-w-[12ch] truncate">{micName}</span>

@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getExportUrl } from '../../api/client';
+import { modelLabel } from '../../api/browserMode';
 import { exportFormats, hasTiming } from '../../utils/transcript';
 import { Signal } from '../layout/dashboard/Signal';
 import { RecordingPanel } from './RecordingPanel';
@@ -33,6 +34,8 @@ interface LiveMeetingViewProps {
   onStart: (title: string, deviceId?: string) => Promise<void>;
   onStop: () => Promise<void>;
   onUploadWav: (file: File, title?: string) => Promise<SessionRecord | null>;
+  onTrySample: () => Promise<void>;
+  onModelChange: (model: string) => Promise<SttConfig | null>;
   onLanguageChange: (language: string) => Promise<SttConfig | null>;
 }
 
@@ -61,6 +64,8 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
   onStart,
   onStop,
   onUploadWav,
+  onTrySample,
+  onModelChange,
   onLanguageChange,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -138,6 +143,8 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
       onStart={onStart}
       onStop={onStop}
       onUploadWav={onUploadWav}
+      onTrySample={onTrySample}
+      onModelChange={onModelChange}
       onLanguageChange={onLanguageChange}
     />
   );
@@ -166,7 +173,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
                   {displayedSession.title}
                 </h1>
                 <span className="rounded-full bg-slate-100 dark:bg-[#213858] px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-[#d4e6ff]">
-                  {sourceLabel(displayedSession.source)}
+                  {sourceLabel(displayedSession.source)}{displayedSession.browser_model ? ` · ${modelLabel(displayedSession.browser_model)}` : ''}
                 </span>
                 <span className="hidden rounded-full bg-white dark:bg-[#142b4d] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-[#b1c6e8] ring-1 ring-slate-200/80 dark:ring-[#36547c] sm:inline-flex">
                   {displayedSession.language?.toUpperCase() || 'Auto'}

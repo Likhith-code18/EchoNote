@@ -13,7 +13,7 @@ const runtime = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/';
 const model = 'https://huggingface.co/onnx-community/whisper-tiny/resolve/ff4177021cc41f7db950912b73ea4fdf7d01d8e7/';
 await mkdir(cache, { recursive: true });
 await mkdir(output, { recursive: true });
-if (!large) await mkdir(join(output, 'whisper/onnx'), { recursive: true });
+await mkdir(join(output, 'whisper/onnx'), { recursive: true });
 
 async function getAsset(origin, path, checksum) {
   const cacheKey = createHash('sha256').update(origin + path).digest('hex').slice(0, 16);
@@ -43,7 +43,7 @@ for (const [filename, hash] of Object.entries({
   await writeFile(join(output, filename), bytes);
 }
 
-if (!large) for (const filename of ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx']) {
+for (const filename of ['config.json', 'generation_config.json', 'preprocessor_config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx']) {
   const bytes = await getAsset(model, filename);
   const target = join(output, 'whisper', filename);
   if (filename.includes('decoder_model')) {
@@ -53,10 +53,10 @@ if (!large) for (const filename of ['config.json', 'generation_config.json', 'pr
     await writeFile(target + '.1', bytes.subarray(middle));
   } else await writeFile(target, bytes);
 }
-await copyFile(
-  join(root, 'scripts', large ? 'whisper-large-worker.mjs' : 'whisper-worker.mjs'),
-  join(output, large ? 'whisper-large-worker.mjs' : 'whisper-worker.mjs'),
-);
+await copyFile(join(root, 'scripts/whisper-worker.mjs'), join(output, 'whisper-worker.mjs'));
+if (large) {
+  await copyFile(join(root, 'scripts/whisper-large-worker.mjs'), join(output, 'whisper-large-worker.mjs'));
+}
 let headers = await readFile(join(root, 'pages-headers'), 'utf8');
 if (large) {
   headers = headers.replace(

@@ -34,6 +34,7 @@ export interface SessionRecord {
   capture_config?: { rate: number; duration: number; overlap: number };
   status: 'recording' | 'completed' | 'error';
   source: CaptureSource;
+  browser_model?: 'tiny' | 'large-v3';
   language: string;
   created_at: string;
   ended_at?: string | null;
