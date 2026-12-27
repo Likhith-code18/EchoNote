@@ -822,3 +822,64 @@ body:has(.echo-assistant) :is(.welcome,.session-workspace) { padding-bottom:max(
 .ask-panel .voice-ask {background:var(--ask-soft);color:var(--ask-accent);border:1px solid var(--ask-border);flex-shrink:0}
 .ask-panel .voice-ask[aria-pressed=true] {background:#d43047;color:white}
 .ask-panel form textarea {width:0}
+
+.learning-studio { max-width: 70rem; margin: 1.5rem auto; padding: clamp(.85rem, 3vw, 1.75rem); }
+.learning-studio h1 { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 700; }
+.learning-studio h2 { font-size: 1.35rem; font-weight: 650; }
+.learning-studio h3 { font-weight: 650; }
+.learning-studio nav { margin-block: 1rem; flex-wrap: wrap; }
+.learning-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; }
+.learning-studio label { display: grid; gap: .35rem; margin-block: .6rem; }
+.learning-studio :is(select, textarea) { max-width: 100%; padding: .55rem .65rem; border: 1px solid currentColor; border-radius: .65rem; background: transparent; font: inherit; }
+.learning-studio textarea { width: 100%; resize: vertical; }
+.learning-studio option, .classroom option { color: #101e37; background: #f5f9ff; }
+.learning-studio .topic { min-width: 0; overflow-wrap: anywhere; }
+.learning-studio .guide-summary { margin-block: .75rem; }
+.learning-studio blockquote { border-inline-start: 2px solid #5386e9; padding-inline-start: .75rem; margin-block: .65rem; }
+.learning-studio cite, .learning-source small { display: block; }
+.learning-studio cite { font-size: .8rem; margin-top: .25rem; }
+.learning-source { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.learning-source label { display: flex; align-items: start; }
+.learning-source button { text-decoration: underline; }
+.learning-studio .learning-upload { display: flex; align-items: center; flex-wrap: wrap; }
+.learning-upload input { max-width: 100%; }
+.classroom { margin-bottom: .85rem; }
+.classroom select { border-radius: .5rem; border: 1px solid currentColor; padding: .3rem; }
+.replay-setting { display: flex; align-items: center; gap: .5rem; justify-content: center; padding: .5rem 1rem; font-size: .85rem; }
+@media (max-width: 700px) { .learning-grid { grid-template-columns: 1fr; } }
+
+.learn .transcript-tools-button {
+  display:inline-flex;align-items:center;gap:.55rem;min-height:2.75rem;
+  border:1px solid var(--line);border-radius:.8rem;padding:.45rem .8rem;
+  background:var(--sheet);color:var(--blue);font-weight:650;
+}
+.learn .transcript-tools-button:hover {background:var(--soft)}
+
+@media (max-width: 767px) {
+  body:has(.rail-open) .echo-assistant { visibility: hidden; }
+}
+
+.learn .studio-entry {display:inline-flex;gap:.5rem;align-items:center;padding:.55rem .75rem;min-height:2.75rem;font-weight:600;color:var(--blue);vertical-align:middle}
+.learn .studio-entry:hover {text-decoration:underline}
+.learn .transcript-tools-button {vertical-align:middle}
+.learn dialog .tools-row {margin-block:1rem}
+.learn dialog .tools-row button {min-height:40px}
+.learn dialog .tools-row button[aria-pressed=true] {background:linear-gradient(125deg,#216ff5,#3549d8);color:white}
+.learn dialog [role=alert] {border-inline-start:3px solid #e37b35;padding:.6rem .8rem;margin:.7rem 0;background:var(--soft)}
+.learn .idea-map .guide-summary small {margin-top:.65rem}
+.learn .studio-cta {margin-top:1rem;border-top:1px solid var(--line);width:100%;padding-top:1rem;text-align:left}
+.learn .guide-row {gap:.65rem}
+.learn .guide-row select {min-height:42px}
+.learn dialog .link {min-height:40px}
+.learn .guide-summary .link {display:inline-flex;margin-inline-start:8px}
+.learn .topic details {margin-block:.5rem}
+.learn .topic details p {font-size:.9rem;color:var(--hint)}
+@media (max-width: 540px) {
+  .learn dialog .tools-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .learn dialog .tools-row button {padding:7px;justify-content:center;font-size:12px}
+  .learn dialog .tools-row button:nth-child(4) {grid-column:1 / -1;grid-row:3}
+  .learn dialog .tools-row button svg {flex-shrink:0}
+  .learn dialog .guide-row {flex-wrap:wrap}
+}
+.learn .topic summary {cursor:pointer;color:var(--blue);margin-top:.5rem}
+.learn .guide-row select {max-width:100%}

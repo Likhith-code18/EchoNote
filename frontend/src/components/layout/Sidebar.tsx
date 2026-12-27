@@ -3,6 +3,7 @@ import {
   AudioLines, Volume2, FileText, History, Info, LayoutDashboard, PanelLeftClose, Plus,
   Settings, X, type LucideIcon,
 } from 'lucide-react';
+import {BookOpen as LearningIcon} from 'lucide-react';
 import type { NavTabId, SessionRecord } from '../../types/stt';
 
 interface SidebarProps {
@@ -55,7 +56,24 @@ export function Sidebar({
 
   return (
     <aside
+      id="workspace-navigation"
       aria-label="Workspace navigation"
+      role={mobileOpen ? 'dialog' : undefined}
+      aria-modal={mobileOpen || undefined}
+      onKeyDown={event => {
+        if (!mobileOpen || event.key !== 'Tab') return;
+        const visible = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+          .filter(button => button.tabIndex >= 0 && button.getClientRects().length);
+        const first = visible[0];
+        const last = visible.at(-1);
+        if (event.shiftKey && event.target === first && last) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && event.target === last && first) {
+          event.preventDefault();
+          first.focus();
+        }
+      }}
       className={`rail ${collapsed ? 'rail-compact' : ''} ${mobileOpen ? 'rail-open' : ''}`}
     >
       <div className="rail-brand">
@@ -92,6 +110,7 @@ export function Sidebar({
 
       <nav aria-label="Workspace" className="rail-nav">
         {navItem('live', 'Transcribe', AudioLines)}
+        {navItem('learning', 'Learning Studio', LearningIcon)}
         {navItem('speech', 'Text to Speech', Volume2)}
         {navItem('dashboard', 'Overview', LayoutDashboard)}
         {navItem('history', 'History', History)}

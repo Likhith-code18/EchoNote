@@ -1,4 +1,5 @@
 import './App.css';
+import {LearningView} from './components/views/LearningView';
 import { TextToSpeechView } from './components/views/TextToSpeechView';
 import { useEffect, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
@@ -15,6 +16,13 @@ import type { NavTabId } from './types/stt';
 function App() {
   const [activeTab, setActiveTab] = useState<NavTabId>('live');
   const [openedId, setOpenedId] = useState<string | null>(null);
+  const [studySource,setStudySource]=useState('');
+  function openStudio(id:string) {
+    setStudySource(id);
+    setOpenDoubts(false);
+    setActiveTab('learning');
+  }
+  const [openDoubts,setOpenDoubts]=useState(false);
   const [draft, setDraft] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(0);
   const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
@@ -62,7 +70,7 @@ function App() {
   return (
     <AppLayout
       activeTab={activeTab}
-      onSelectTab={setActiveTab}
+      onSelectTab={tab=>{setStudySource('');setOpenDoubts(false);setActiveTab(tab)}}
       onNewTranscript={handleNewTranscript}
       onOpenSession={handleOpenSession}
       sessions={echo.sessions}
@@ -113,6 +121,7 @@ function App() {
 
       {activeTab === 'live' && (
         <LiveMeetingView
+          onStudy={openStudio}
           key={draft}
           focusTitle={draft > 0}
           backendOnline={echo.backendOnline}
@@ -126,10 +135,13 @@ function App() {
           onStart={echo.startMeeting}
           onStop={echo.stopMeeting}
           onUploadWav={handleUpload}
+          onReviewDoubts={() => {setOpenDoubts(true);setActiveTab('learning')}}
           onModelChange={model => echo.updateConfig({ local_whisper_model_size: model })}
           onLanguageChange={language => echo.updateConfig({ stt_language: language })}
         />
       )}
+
+      {activeTab === 'learning' && <LearningView initialSource={studySource} startWithDoubts={openDoubts} sessions={echo.sessions} onOpen={handleOpenSession} />}
 
       {activeTab === 'speech' && <TextToSpeechView />}
 
@@ -149,6 +161,7 @@ function App() {
 
       {activeTab === 'history' && (
         <HistoryView
+          onStudy={openStudio}
           key={historyOpen}
           sessions={echo.sessions}
           selectedId={selectedHistoryId}

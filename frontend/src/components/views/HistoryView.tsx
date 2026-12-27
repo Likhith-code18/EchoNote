@@ -9,6 +9,7 @@ import type { SessionRecord } from '../../types/stt';
 import { exportFormats, hasTiming } from '../../utils/transcript';
 
 interface HistoryViewProps {
+  onStudy:(id:string)=>void;
   sessions: SessionRecord[];
   selectedId: string | null;
   onSelectId: (id: string | null) => void;
@@ -18,6 +19,7 @@ interface HistoryViewProps {
 const durationFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
+  onStudy,
   sessions,
   selectedId,
   onSelectId,
@@ -141,7 +143,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           {/* Detail Panel */}
           <div className="min-w-0 wrap-anywhere rounded-3xl border border-[#d8e5fc] bg-white/90 p-5 shadow-[0_10px_34px_#1e56be0a] backdrop-blur-sm sm:p-6 dark:border-[#294269] dark:bg-[#0e1e3b]/95">
             {selected && (
-              <div className="flex flex-col gap-4">
+              <div key={selected.id} className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-blue-100/80 pb-4 dark:border-[#294269]">
                   <div className="min-w-0">
                     <h2 className="text-xl font-semibold tracking-tight">
@@ -198,8 +200,8 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   </p>
                 )}
 
-            {groqMode && <Workspace key={selected.id} session={selected} />}
-                <ReadAloud key={selected.id} text={selected.transcript} language={selected.language || selected.detected_language || ''} />
+                {groqMode && <Workspace session={selected} onStudy={onStudy} />}
+                <ReadAloud text={selected.transcript} language={selected.language || selected.detected_language || ''} />
                 <div className="whitespace-pre-wrap py-1 text-[15px] leading-7 text-[#23395f] dark:text-[#d5e7ff]">
                   {selected.transcript || 'No speech detected in this session.'}
                 </div>
@@ -224,7 +226,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                                 ? `${seg.start_seconds.toFixed(3)}s – ${seg.end_seconds.toFixed(3)}s`
                                 : 'Timing unavailable'}
                             </span>
-                            {groqMode && <Speaker key={selected.id} id={selected.id} part={seg} />}
+                            {groqMode && <Speaker id={selected.id} part={seg} />}
                         {seg.latency_ms !== undefined && seg.latency_ms !== null && (
                               <span>{seg.latency_ms} ms</span>
                             )}

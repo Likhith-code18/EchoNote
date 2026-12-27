@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { Install } from '../common/Install';
 import { Menu, Moon, PanelLeftOpen, Pause, Play, Sun } from 'lucide-react';
 import type { NavTabId, PendingAction } from '../../types/stt';
@@ -10,6 +11,8 @@ interface NavbarProps {
   sidebarCollapsed: boolean;
   onExpandSidebar: () => void;
   onOpenMobileMenu: () => void;
+  menuTrigger: RefObject<HTMLButtonElement | null>;
+  mobileOpen: boolean;
   onSelectTab: (tab: NavTabId) => void;
   ambientEnabled: boolean;
   onToggleAmbient: () => void;
@@ -19,7 +22,7 @@ interface NavbarProps {
 
 export function Navbar({
   activeSessionTitle, backendOnline, isRecording, sidebarCollapsed, onExpandSidebar,
-  onOpenMobileMenu, onSelectTab, ambientEnabled, onToggleAmbient,
+  onOpenMobileMenu, menuTrigger, mobileOpen, onSelectTab, ambientEnabled, onToggleAmbient,
   dark, onThemeChange, pending,
 }: NavbarProps) {
   let status = isRecording ? 'Recording' : 'Connected';
@@ -29,7 +32,8 @@ export function Navbar({
 
   return (
     <header className="studio-header">
-      <button type="button" onClick={onOpenMobileMenu} aria-label="Open navigation menu" className="icon-button menu-open">
+      <button ref={menuTrigger} type="button" onClick={onOpenMobileMenu} aria-label="Open navigation menu"
+        aria-controls="workspace-navigation" aria-expanded={mobileOpen} className="icon-button menu-open">
         <Menu size={21} />
       </button>
       {sidebarCollapsed && (

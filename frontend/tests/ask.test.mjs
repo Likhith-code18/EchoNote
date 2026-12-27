@@ -33,3 +33,24 @@ test('answer language follows the current reply even with quotes and Latin terms
   assert.equal(answerScript('The Kannada phrase “ನಮಸ್ಕಾರ” is a greeting.'), 'en');
   assert.equal(answerScript('What is gravity?'), '');
 });
+
+test('server retains the excerpt flag from a bounded client request',async t=>{
+  const previous=process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY='fixture-key';
+  t.mock.method(globalThis,'fetch',async (_url,options)=>{
+    const request=JSON.parse(options.body);
+    const user=JSON.parse(request.messages[1].content);
+    assert.equal(user.excerptsOnly,true);
+    return Response.json({choices:[{message:{content:'The lecture mentions gravity.\nSOURCE: Gravity keeps a moon in orbit.'}}]});
+  });
+  const response={setHeader(){},status(code){this.code=code;return this},end(){},json(data){this.body=data}};
+  try{
+    await ask({method:'POST',headers:{origin:'https://echonote-vercel.vercel.app','content-type':'application/json'},
+      body:{question:'What subject is this?',transcript:'Gravity keeps a moon in orbit.',excerptsOnly:true}},response);
+    assert.equal(response.body.excerptsOnly,true);
+    assert.deepEqual(response.body.evidence,['Gravity keeps a moon in orbit.']);
+  }finally{
+    if(previous===undefined)delete process.env.GROQ_API_KEY;
+    else process.env.GROQ_API_KEY=previous;
+  }
+});

@@ -1,7 +1,7 @@
 import { neuralLanguages, speakers, neuralPlayer, prepareVoice } from '../../utils/neuralVoice';
 import { indianVoices, playIndianVoice } from '../../utils/indianVoice';
 import { matchVoice, speechLanguage, speechChunks } from '../../utils/speech';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 
 const control = 'rounded-lg border border-blue-200 bg-white/90 px-2.5 py-1.5 text-xs font-medium text-slate-700 disabled:opacity-45 dark:border-blue-800 dark:bg-[#102443] dark:text-blue-100';
@@ -17,17 +17,20 @@ export function ReadAloud({ text, language, editor = false, answer = false, auto
 
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [choice, setChoice] = useState('');
-  const target = answer && language ? language : speechLanguage(text, language, navigator.language);
+  const target = useMemo(() => speechLanguage(text, language, navigator.language), [text, language]);
   const selected = voices.find(v => v.voiceURI === choice);
   const manual = choice.startsWith('built-in:') ? choice.slice(9) : '';
   const [progress, setProgress] = useState('');
   const [model, requested] = choice.split(':');
   const detected = target.split('-')[0].toLowerCase();
   const paired = answer && neuralLanguages.includes(detected) && detected !== 'en';
-  const speaker = speakers.find(id => id === model) ??
-    (!choice && detected !== 'en' && neuralLanguages.includes(detected) ? 'satvik' : undefined);
-  const neural = speaker ? requested || detected : '';
-  const voice = manual || speaker ? undefined : selected ?? matchVoice(voices, target);
+  const chosenSpeaker = speakers.find(id => id === model);
+  const matchingSystemVoice = matchVoice(voices, target);
+  const useNeuralByDefault = !choice && neuralLanguages.includes(detected) &&
+    (detected !== 'en' || !native || (voices.length > 0 && !matchingSystemVoice));
+  const speaker = chosenSpeaker ?? (paired || useNeuralByDefault ? 'satvik' : undefined);
+  const neural = speaker ? (paired ? detected : requested || detected) : '';
+  const voice = manual || speaker ? undefined : selected ?? matchingSystemVoice;
   const code = manual || target.split('-')[0].toLowerCase();
   const builtIn = !speaker && !voice && Object.hasOwn(indianVoices, code) ? code : '';
   const supported = native || !!builtIn || !!speaker;
@@ -81,11 +84,13 @@ export function ReadAloud({ text, language, editor = false, answer = false, auto
 
   function start() {
     const content = text.trim();
-    if (!supported || !content || current.current) return;
+    if (!supported || !content || current.current || player.current) return;
     window.dispatchEvent(new Event('echonote:play'));
     const synth = window.speechSynthesis;
     const chunks = speechChunks(content);
     let index = 0;
+    let nativeStarted = false;
+    setProgress('');
     setError('');
     setState('playing');
 
@@ -97,19 +102,26 @@ export function ReadAloud({ text, language, editor = false, answer = false, auto
       });
     }
 
+    function playNeural(lang: string, voiceId: typeof speakers[number]) {
+      player.current = neuralPlayer(lang, voiceId, chunks, rate, (message, scheduled) => {
+        player.current = null;
+        if (message && !scheduled && !choice && !paired && indianVoices[lang]) {
+          try {
+            setProgress('Using basic voice');
+            basic(lang);
+            return;
+          } catch {
+            // Report the original error if a second audio context cannot open.
+          }
+        }
+        setState('idle');
+        setError(message ?? '');
+      }, setProgress);
+    }
     if (speaker || builtIn) {
       try {
-        if (!speaker) basic(builtIn);
-        else player.current = neuralPlayer(neural, speaker, chunks, rate, message => {
-          if (message && !choice && !paired && indianVoices[neural]) {
-            setProgress('Using basic voice');
-            basic(neural);
-            return;
-          }
-          player.current = null;
-          setState('idle');
-          setError(message && paired ? 'Voice unavailable. Check your connection and try again.' : message ?? '');
-        }, setProgress);
+        if (speaker) playNeural(neural, speaker);
+        else basic(builtIn);
       } catch {
         setState('idle');
         setError('Built-in voices need a browser with Web Audio support.');
@@ -128,22 +140,36 @@ export function ReadAloud({ text, language, editor = false, answer = false, auto
       utterance.rate = rate;
       utterance.lang = voice?.lang.replaceAll('_', '-') || target;
       if (voice) utterance.voice = voice;
+      utterance.onstart = () => {
+        if (current.current === utterance) nativeStarted = true;
+      };
       utterance.onend = () => {
         if (current.current === utterance) speakNext();
       };
-      utterance.onerror = () => {
+      function nativeFailure() {
         if (current.current !== utterance) return;
         current.current = null;
-        setState('idle');
-        if (!choice && indianVoices[code] && index === 1) {
-          setState('playing');
-          basic(code);
-          return;
+        if (!choice && !nativeStarted && index === 1) {
+          try {
+            if (indianVoices[code]) {
+              basic(code);
+              return;
+            }
+            if (neuralLanguages.includes(code)) {
+              playNeural(code, 'satvik');
+              return;
+            }
+          } catch {
+            // Keep the control available for a manual retry.
+          }
         }
+        setState('idle');
         setError('Playback failed. Choose another voice or check your connection for online voices.');
-      };
+      }
+      utterance.onerror = nativeFailure;
       current.current = utterance;
-      synth.speak(utterance);
+      try { synth.speak(utterance); }
+      catch { nativeFailure(); }
     }
 
     synth.resume();
@@ -162,7 +188,7 @@ export function ReadAloud({ text, language, editor = false, answer = false, auto
       {paired ? (
         <label className="flex items-center gap-1.5 text-xs">
           <span className="sr-only">Voice</span>
-          <select className={control} value={choice || 'satvik:' + detected} disabled={state !== 'idle'}
+          <select className={control} value={(speaker ?? 'satvik') + ':' + detected} disabled={state !== 'idle'}
             onChange={event => { setChoice(event.target.value); setError(''); }}>
             <option value={'satvik:' + detected}>Satvik</option>
             <option value={'charvi:' + detected}>Charvi</option>

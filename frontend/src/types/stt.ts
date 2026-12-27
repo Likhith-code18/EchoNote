@@ -1,4 +1,4 @@
-export type NavTabId = 'dashboard' | 'live' | 'speech' | 'history' | 'settings' | 'about';
+export type NavTabId = 'learning' | 'dashboard' | 'live' | 'speech' | 'history' | 'settings' | 'about';
 
 export type CaptureSource = 'browser' | 'microphone' | 'file_upload';
 

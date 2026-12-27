@@ -1,7 +1,16 @@
+import {contextFor} from '../../serverless/learning.mjs';
 import type { TranscriptSegment } from '../types/stt';
 
+// Reserve space for the question and recent chat before the hosted API body limit.
+export function prepareTranscript(transcript:string, question:string) {
+  if (transcript.length<15000 || new TextEncoder().encode(JSON.stringify(transcript)).length<100000) {
+    return {transcript,excerptsOnly:false};
+  }
+  return contextFor(transcript,question) as {transcript:string;excerptsOnly:boolean};
+}
+
 export function clock(seconds?: number | null) {
-  if (seconds == null) return 'Untimed';
+  if (seconds == null || !Number.isFinite(seconds) || seconds<0) return 'Untimed';
   const s = Math.floor(seconds);
   return String(Math.floor(s / 60)).padStart(2,'0') + ':' + String(s % 60).padStart(2,'0');
 }
@@ -39,6 +48,7 @@ export function chapters(parts: TranscriptSegment[]) {
   let group: TranscriptSegment[] = [];
   const seen = new Set<string>();
   for (const part of parts) {
+    if (!part.text.trim()) continue;
     const words = keywords(part.text);
     const elapsed = (part.start_seconds ?? 0) - (group[0]?.start_seconds ?? 0);
     const transition = /^(?:now |next |finally |moving on|let us turn|in conclusion|अब |ಈಗ |এবার )/iu.test(part.text);
@@ -51,6 +61,13 @@ export function chapters(parts: TranscriptSegment[]) {
     }
     group.push(part);
     words.forEach(w=>seen.add(w));
+  }
+  // Short recordings often have just one topic. Offer real segment jumps too.
+  if (groups.length===1 && groups[0].length>1) {
+    const short=groups[0];
+    const size=Math.ceil(short.length/5);
+    groups.length=0;
+    for(let i=0;i<short.length;i+=size) groups.push(short.slice(i,i+size));
   }
   return groups.map(g=>{
     const scores = new Map<string,number>();

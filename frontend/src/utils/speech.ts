@@ -1,12 +1,12 @@
 const scripts: [RegExp, string][] = [
-  [/\p{Script=Kannada}/u, 'kn'], [/\p{Script=Telugu}/u, 'te'],
-  [/\p{Script=Tamil}/u, 'ta'], [/\p{Script=Malayalam}/u, 'ml'],
-  [/\p{Script=Bengali}/u, 'bn'], [/\p{Script=Gujarati}/u, 'gu'],
-  [/\p{Script=Gurmukhi}/u, 'pa'], [/\p{Script=Oriya}/u, 'or'],
-  [/\p{Script=Devanagari}/u, 'hi'], [/\p{Script=Hangul}/u, 'ko'],
-  [/[\p{Script=Hiragana}\p{Script=Katakana}]/u, 'ja'], [/\p{Script=Han}/u, 'zh'],
-  [/\p{Script=Arabic}/u, 'ar'], [/\p{Script=Cyrillic}/u, 'ru'],
-  [/\p{Script=Thai}/u, 'th'], [/\p{Script=Greek}/u, 'el'], [/\p{Script=Hebrew}/u, 'he'],
+  [/\p{Script=Kannada}/gu, 'kn'], [/\p{Script=Telugu}/gu, 'te'],
+  [/\p{Script=Tamil}/gu, 'ta'], [/\p{Script=Malayalam}/gu, 'ml'],
+  [/\p{Script=Bengali}/gu, 'bn'], [/\p{Script=Gujarati}/gu, 'gu'],
+  [/\p{Script=Gurmukhi}/gu, 'pa'], [/\p{Script=Oriya}/gu, 'or'],
+  [/\p{Script=Devanagari}/gu, 'hi'], [/\p{Script=Hangul}/gu, 'ko'],
+  [/[\p{Script=Hiragana}\p{Script=Katakana}]/gu, 'ja'], [/\p{Script=Han}/gu, 'zh'],
+  [/\p{Script=Arabic}/gu, 'ar'], [/\p{Script=Cyrillic}/gu, 'ru'],
+  [/\p{Script=Thai}/gu, 'th'], [/\p{Script=Greek}/gu, 'el'], [/\p{Script=Hebrew}/gu, 'he'],
 ];
 
 const codes = 'en hi kn te ta ml bn gu mr pa or ur ne kok sa as sd si es fr it de pt nl ru uk pl cs sk ro hu tr ko ja zh ar fa id vi th he el sv da fi no ca ms bg sr hr sl lt lv et sw tl cy is az hy ka kk uz my km lo'.split(' ');
@@ -20,7 +20,12 @@ export function speechLanguage(text: string, hint: string, fallback: string) {
   // Older recordings may have an empty language or the English default.
 
   const sample = text.slice(0, 2000);
-  const script = scripts.find(([pattern]) => pattern.test(sample))?.[1];
+  const dominant = scripts.reduce<{script: string; count: number}>((best, [pattern, code]) => {
+    const count = sample.match(pattern)?.length ?? 0;
+    return count > best.count ? {script: code, count} : best;
+  }, {script:'', count:0});
+  const latin = sample.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  const script = latin > dominant.count * 2 ? '' : dominant.script;
   // Override stale transcript metadata, preserving languages sharing a script.
   if (script && ['kn','hi','bn','gu','ml','pa','te','ta','or'].includes(script)) {
     const family = tag.split('-')[0];

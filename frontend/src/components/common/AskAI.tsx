@@ -1,5 +1,6 @@
 import {VoiceQuestion} from './VoiceQuestion';
-import {clock,evidenceSegment,jumpTo} from '../../utils/workspace';
+import {SourceReplay} from '../views/LearningView';
+import {clock,evidenceSegment,jumpTo,prepareTranscript} from '../../utils/workspace';
 import { useEffect, useRef, useState } from 'react';
 import { ReadAloud } from './ReadAloud';
 import { spokenAnswer } from '../../utils/speech';
@@ -22,11 +23,13 @@ export function AskAI({session}: {session: SessionRecord | null}) {
   const [pending,setPending] = useState('');
   const [error,setError] = useState('');
   const [speaking,setSpeaking] = useState(false);
+  const [voiceStatus,setVoiceStatus] = useState('');
+  const [voiceDraft,setVoiceDraft] = useState(false);
   const auto = useRef(-1);
   const cancelMic = useRef(0);
   function close(){
     auto.current=-1;
-    setSpeaking(false);
+    setSpeaking(false);setVoiceStatus('');
     setOpen(false);
   }
   const seen = useRef(false);
@@ -38,6 +41,11 @@ export function AskAI({session}: {session: SessionRecord | null}) {
 
   useEffect(()=>()=>request.current?.abort(),[]);
   useEffect(()=>{
+    if (session?.status !== 'recording') return;
+    setSpeaking(false);
+    setVoiceStatus('');
+  },[session?.status]);
+  useEffect(()=>{
     if (open) { seen.current = true; input.current?.focus(); }
     else if (seen.current) trigger.current?.focus({preventScroll:true});
   },[open]);
@@ -46,8 +54,11 @@ export function AskAI({session}: {session: SessionRecord | null}) {
     if (area) area.scrollTop = area.scrollHeight;
   },[turns,pending,open,error]);
 
+  useEffect(()=>{
+    if(open&&voiceDraft&&!speaking) input.current?.focus({preventScroll:true});
+  },[open,voiceDraft,speaking]);
   function reset() {
-    auto.current=-1;cancelMic.current++;setSpeaking(false);
+    auto.current=-1;cancelMic.current++;setSpeaking(false);setVoiceStatus('');setVoiceDraft(false);
     request.current?.abort();
     request.current = null;
     setTurns([]); setDraft(''); setPending(''); setError('');
@@ -56,31 +67,34 @@ export function AskAI({session}: {session: SessionRecord | null}) {
 
   async function send(raw:string, byVoice=false) {
     const question = raw.trim();
-    if (!question || request.current) return;
+    if (!question || request.current || speaking) return;
     auto.current=byVoice?turns.length:-1;
     const controller = new AbortController();
     request.current = controller;
-    setError(''); setPending(question); setDraft('');
+    const timeout = AbortSignal.timeout(35000);
+    setError(''); setPending(question); setDraft('');setVoiceDraft(false);
     try {
       const history = turns.slice(-2).flatMap(t=>[t.question.slice(0,600),t.answer.slice(0,600)]);
       const response = await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({question,transcript,history}),signal:controller.signal});
+        body:JSON.stringify({question,...prepareTranscript(transcript,question),history}),
+        signal:AbortSignal.any([controller.signal,timeout])});
       if (controller.signal.aborted) return;
       if (!response.ok) {
         setError(response.status===429 ? 'Free AI limit reached. Please try again later.' :
           response.status===413 ? 'This transcript is too long. Try a shorter recording.' :
           'Ask AI is unavailable right now. Please try again.');
-        setDraft(question);
+        setDraft(question);setVoiceDraft(byVoice);
         return;
       }
       const result = await response.json();
-      if (!result.answer) throw new Error();
-      if (!controller.signal.aborted) setTurns(previous=>[...previous,{question,evidence:result.evidence ?? [],answer:result.answer,language:result.language || '',
+      if (typeof result.answer !== 'string' || !result.answer.trim()) throw new Error();
+      if (!controller.signal.aborted) setTurns(previous=>[...previous,{question,evidence:Array.isArray(result.evidence) ? result.evidence.filter((quote:unknown)=>typeof quote==='string') : [],
+        answer:result.answer,language:typeof result.language==='string' ? result.language : '',
         note:[result.excerptsOnly && 'Based on excerpts',result.partial && 'Answer cut short'].filter(Boolean).join(' · ')}]);
     } catch {
       if (!controller.signal.aborted) {
-        setError('Could not reach Ask AI. Check your connection and retry.');
-        setDraft(question);
+        setError(timeout.aborted ? 'Ask AI timed out. Your question is ready to retry.' : 'Could not reach Ask AI. Check your connection and retry.');
+        setDraft(question);setVoiceDraft(byVoice);
       }
     } finally {
       if (request.current === controller) {
@@ -108,8 +122,8 @@ export function AskAI({session}: {session: SessionRecord | null}) {
           <p>{transcript ? 'Ask about the words in this transcript or choose a starting point.' :
             'Ask how to use EchoNote. To discuss a recording, upload a file or start recording in Transcribe.'}</p>
           <div className="ask-options">
-            {transcript ? prompts.map(([title,q,Icon])=><button key={title} onClick={()=>void send(q)}><Icon size={16}/>{title}</button>) :
-            ['How do I transcribe a video?', 'How do I record my voice?'].map(q=><button key={q} onClick={()=>void send(q)}>{q}</button>)}
+            {transcript ? prompts.map(([title,q,Icon])=><button key={title} disabled={speaking} onClick={()=>void send(q)}><Icon size={16}/>{title}</button>) :
+            ['How do I transcribe a video?', 'How do I record my voice?'].map(q=><button key={q} disabled={speaking} onClick={()=>void send(q)}>{q}</button>)}
           </div>
         </>}
         {turns.map((turn,i)=><article key={i}>
@@ -122,9 +136,10 @@ export function AskAI({session}: {session: SessionRecord | null}) {
             {!turn.evidence.length && <small>No matching quote returned. Check the transcript.</small>}
             {turn.evidence.map(quote=>{
               const part=evidenceSegment(session.segments,quote);
-              return part?<button key={quote} onClick={()=>{close();jumpTo(part.index)}}>
+              return part?<div key={quote}><button onClick={()=>{close();jumpTo(part.index)}}>
                 <b>{clock(part.start_seconds)}</b> “{quote}”
-              </button>:<blockquote key={quote}>{quote}</blockquote>;
+              </button>{part.start_seconds!=null&&<SourceReplay source={{id:session.id+'-'+part.index,label:session.title,text:part.text,
+                audio:{id:session.id,second:part.start_seconds,chunk:session.source==='browser'?part.chunk_index:undefined}}}/>}</div>:<blockquote key={quote}>{quote}</blockquote>;
             })}
           </details>}
           <ReadAloud answer autoPlay={auto.current===i} text={spokenAnswer(turn.answer)} language={turn.language} />
@@ -133,18 +148,19 @@ export function AskAI({session}: {session: SessionRecord | null}) {
         {error && <p role="alert">{error}</p>}
       </div>
       <footer>
-        <form onSubmit={e=>{e.preventDefault();void send(draft)}}>
-          {session?.status!=='recording' && <VoiceQuestion key={cancelMic.current} disabled={!!pending || !!draft.trim()}
-            change={setSpeaking} error={setError} submit={text=>void send(text,true)}/>}
+        <form onSubmit={e=>{e.preventDefault();void send(draft,voiceDraft)}}>
+          {session?.status!=='recording' && <VoiceQuestion key={cancelMic.current} disabled={!!pending}
+            change={setSpeaking} statusChange={setVoiceStatus} error={setError}
+            submit={text=>{setDraft(text);setVoiceDraft(true)}}/>}
           <textarea disabled={speaking} ref={input} dir="auto" rows={2} maxLength={800} value={draft} aria-label="Ask a question"
             placeholder={speaking?'Voice question…':transcript ? 'Ask about this transcript…' : 'Ask about EchoNote…'}
             onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{
-              if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();void send(draft)}
+              if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();void send(draft,voiceDraft)}
             }}/>
-          <button aria-label="Send question" disabled={!draft.trim() || !!pending}><ArrowUp size={19}/></button>
+          <button aria-label="Send question" disabled={!draft.trim() || !!pending || speaking}><ArrowUp size={19}/></button>
         </form>
-        {speaking && <small role="status">Stop to send and hear the reply. Auto-sends at 25 seconds. × cancels.</small>}
-        <small>Voice questions send audio for transcription. Sending shares your question, recent chat and open transcript with Groq. Check important answers.</small>
+        {(voiceStatus||(voiceDraft&&draft.trim()))&&<small role="status">{voiceStatus||'Review what we heard, then send.'}</small>}
+        <small>Recording sends audio for transcription. Sending the question shares it and this chat’s context with the AI service.</small>
       </footer>
     </section>}
   </div>,document.body);

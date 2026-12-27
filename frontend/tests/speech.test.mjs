@@ -67,3 +67,9 @@ test('spoken AI answer preserves words, punctuation and units without markup', (
   assert.equal(spokenAnswer('## উত্তর\n[পড়ুন](https://example.com)'), 'উত্তর\nপড়ুন');
   assert.equal(spokenAnswer('**गुरुत्वाकर्षण** पृथ्वी की ओर खींचता है।'), 'गुरुत्वाकर्षण पृथ्वी की ओर खींचता है।');
 });
+
+test('one quoted word does not pick the wrong voice for a longer answer', () => {
+  assert.equal(speechLanguage('ಕನ್ನಡ में इस विषय का मतलब क्या है?', '', 'en-US'), 'hi');
+  assert.equal(speechLanguage('The word ನಮಸ್ಕಾರ is a polite greeting in Kannada.', 'en', 'en-US'), 'en');
+  assert.equal(speechLanguage('EchoNote ನಲ್ಲಿ ಧ್ವನಿಯನ್ನು ಹೇಗೆ ಕೇಳುವುದು?', 'en', 'en-US'), 'kn');
+});

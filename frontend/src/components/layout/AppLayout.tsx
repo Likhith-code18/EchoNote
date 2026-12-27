@@ -61,6 +61,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
   const mainRef = useRef<HTMLElement>(null);
   const previousTab = useRef(activeTab);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuWasOpen = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!mobileOpen && menuWasOpen.current) {
+      if (menuTrigger.current?.getClientRects().length) menuTrigger.current.focus({preventScroll:true});
+      else mainRef.current?.focus({preventScroll:true});
+    }
+    menuWasOpen.current = mobileOpen;
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (activeTab !== previousTab.current) {
@@ -89,7 +99,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <a className="skip" href="#workspace">
+      <a className="skip" href="#workspace" inert={mobileOpen}>
         Skip to content
       </a>
 
@@ -101,6 +111,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               <motion.button
                 type="button"
                 aria-label="Close navigation overlay"
+                tabIndex={-1}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -138,6 +149,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
               sidebarCollapsed={sidebarCollapsed}
               onExpandSidebar={() => setSidebarCollapsed(false)}
               onOpenMobileMenu={() => setMobileOpen(true)}
+              menuTrigger={menuTrigger}
+              mobileOpen={mobileOpen}
               onSelectTab={onSelectTab}
             />
 

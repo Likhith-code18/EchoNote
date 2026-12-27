@@ -94,13 +94,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setOverlapInput(String(config.audio_chunk_overlap_seconds));
   }, [config]);
 
+  const maxDuration = browserMode ? 30 : 60;
   const duration = Number(durationInput);
   const overlap = Number(overlapInput);
   const overlapChanged = overlap !== config.audio_chunk_overlap_seconds;
   const locked = isRecording || isBusy || !backendOnline;
   let timingError = '';
-  if (!durationInput || !Number.isFinite(duration) || duration < 0.25 || duration > 60) {
-    timingError = 'Choose a chunk duration from 0.25 to 60 seconds.';
+  if (!durationInput || !Number.isFinite(duration) || duration < 0.25 || duration > maxDuration) {
+    timingError = `Choose a chunk duration from 0.25 to ${maxDuration} seconds.`;
   } else if (!overlapInput || !Number.isFinite(overlap) || overlap < 0 || (overlapChanged && overlap >= 30)) {
     timingError = 'Choose an overlap of at least 0 and less than 30 seconds.';
   } else if (duration - overlap < 0.25) {
@@ -186,7 +187,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               id="chunkDuration"
               label="Chunk Duration"
               min={0.25}
-              max={browserMode ? 30 : 60}
+              max={maxDuration}
               value={durationInput}
               disabled={locked}
               onChange={setDurationInput}

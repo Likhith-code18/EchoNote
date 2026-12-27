@@ -44,11 +44,16 @@ export function playIndianVoice(lang: string, chunks: string[], rate: number,
   let worker: Worker | undefined;
   let url = '';
   let index = 0;
+  let resumeTimeout: number;
+  let synthesisTimeout: number;
   const stop = () => {
+    if (abort.signal.aborted) return;
     abort.abort();
+    clearTimeout(resumeTimeout);
+    clearTimeout(synthesisTimeout);
     worker?.terminate();
     if (url) URL.revokeObjectURL(url);
-    void context.close();
+    void context.close().catch(() => {});
   };
   const done = (error?: string) => {
     if (abort.signal.aborted) return;
@@ -62,7 +67,7 @@ export function playIndianVoice(lang: string, chunks: string[], rate: number,
     const [script, wasm] = await Promise.all([
       asset('js', 'dM5tEwze4p7FNEsUVKxU/jbgYfSOJzQbULFy0DNJ/ZgJzHalEmJ1AoM1gN3RVmC+', signal),
       asset('wasm', 'ePbpwItK5posIt54NMzMt7Hs6NLAssDoGLIPKibBi3nJrlwJTzJgXHQkwQQcfT9k', signal),
-      context.resume(),
+      context.resume().then(() => clearTimeout(resumeTimeout)),
     ]);
     if (abort.signal.aborted) return;
     url = URL.createObjectURL(new Blob([script, driver], { type: 'text/javascript' }));
@@ -72,12 +77,14 @@ export function playIndianVoice(lang: string, chunks: string[], rate: number,
       if (abort.signal.aborted) return;
       if (index === chunks.length) return done();
       const first = index === 0;
+      synthesisTimeout = window.setTimeout(fail, 30000);
       worker?.postMessage({
         lang, speed: Math.round(165 * rate), text: chunks[index++],
         wasm: first ? wasm : undefined,
       });
     };
     worker.onmessage = async ({ data }) => {
+      clearTimeout(synthesisTimeout);
       try {
         const audio = await context.decodeAudioData(data);
         if (abort.signal.aborted) return;
@@ -90,6 +97,7 @@ export function playIndianVoice(lang: string, chunks: string[], rate: number,
     };
     next();
   }
+  resumeTimeout = window.setTimeout(() => done('Audio could not start automatically. Tap Read aloud to try again.'), 10000);
   void load().catch(fail);
   return {
     stop,

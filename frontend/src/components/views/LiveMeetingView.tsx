@@ -1,3 +1,5 @@
+import {keepAudio,setKeepAudio} from '../../utils/learningStore';
+import {LiveClassroom} from '../common/LiveClassroom';
 import { Workspace, Speaker } from '../common/Workspace';
 import { AskAI } from '../common/AskAI';
 import { groqMode } from '../../api/browserMode';
@@ -26,6 +28,7 @@ import type {
 } from '../../types/stt';
 
 interface LiveMeetingViewProps {
+  onStudy:(id:string)=>void;
   backendOnline: boolean;
   config: SttConfig;
   activeSession: SessionRecord | null;
@@ -36,6 +39,7 @@ interface LiveMeetingViewProps {
   pending: PendingAction;
   hasBrowserMeter: boolean;
   onStart: (title: string, deviceId?: string) => Promise<void>;
+  onReviewDoubts: () => void;
   onStop: () => Promise<void>;
   onUploadWav: (file: File, title?: string) => Promise<SessionRecord | null>;
   onModelChange: (model: string) => Promise<SttConfig | null>;
@@ -55,6 +59,7 @@ function sourceLabel(src: CaptureSource): string {
 }
 
 export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
+  onStudy,
   backendOnline,
   config,
   activeSession,
@@ -66,6 +71,7 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
   hasBrowserMeter,
   onStart,
   onStop,
+  onReviewDoubts,
   onUploadWav,
   onModelChange,
   onLanguageChange,
@@ -323,10 +329,16 @@ export const LiveMeetingView: React.FC<LiveMeetingViewProps> = ({
         </div>
       )}
 
+      {groqMode && !isRecording && <label className="replay-setting">
+        <input type="checkbox" defaultChecked={keepAudio()}
+          onChange={e=>{if(!setKeepAudio(e.target.checked))e.target.checked=false}}/>
+        Keep original audio in this browser for replay
+      </label>}
       {displayedSession ? (
         <div className="transcript-stream soft-scroll px-4 md:px-6">
           <div className="mx-auto flex min-h-full max-w-4xl flex-col py-6 md:py-8">
-            {groqMode && <Workspace key={displayedSession.id} session={displayedSession} />}
+            {groqMode && <LiveClassroom key={'classroom:'+displayedSession.id} session={displayedSession} onReview={onReviewDoubts} />}
+            {groqMode && <Workspace key={'tools:'+displayedSession.id} session={displayedSession} onStudy={onStudy} />}
             {/* Storage / Error Alerts */}
             {displayedSession?.volatile && (
               <p

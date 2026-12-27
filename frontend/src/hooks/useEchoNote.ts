@@ -1,3 +1,4 @@
+import {audioKey,dropRecording,keepAudio,saveValue} from '../utils/learningStore';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   deleteSession,
@@ -193,6 +194,7 @@ export function useEchoNote() {
         revision.current++;
         setActiveSession(session);
         setLatestSession(session);
+        const keepReplay = keepAudio();
         const recorder = new BrowserWavRecorder({
           targetSampleRate: session.capture_config?.rate ?? config.audio_sample_rate_hz,
           chunkDurationSeconds: session.capture_config?.duration ?? config.audio_chunk_duration_seconds,
@@ -204,6 +206,12 @@ export function useEchoNote() {
             setError(message + ' Press Stop Session to finish.');
           },
           onChunk: async (wav, index) => {
+            if (browserMode && keepReplay) {
+              const duration=session.capture_config?.duration ?? config.audio_chunk_duration_seconds;
+              const overlap=session.capture_config?.overlap ?? config.audio_chunk_overlap_seconds;
+              try {await saveValue(audioKey(session.id,index),{blob:wav,start:index*(duration-overlap)})}
+              catch {/* Transcription still works if local media storage is full. */}
+            }
             await uploadAudioChunk(session.id, wav, index);
             if (browserMode) await refreshAll();
           },
@@ -315,6 +323,7 @@ export function useEchoNote() {
       setError(null);
       try {
         await deleteSession(sessionId);
+        if(browserMode) await dropRecording(sessionId).catch(()=>{});
         await refreshAll();
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'Failed to delete session');

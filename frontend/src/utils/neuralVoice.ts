@@ -17,7 +17,9 @@ function dispose() {
 let loading: Promise<Worker> | undefined;
 function getEngine(retry = true): Promise<Worker> {
   if (loading) return loading;
-  const worker = new Worker('/mithi/speech-v4.mjs', {type:'module'});
+  let worker: Worker;
+  try { worker = new Worker('/mithi/speech-v4.mjs', {type:'module'}); }
+  catch (error) { return Promise.reject(error); }
   engine = worker;
   loading = new Promise<Worker>((resolve, reject) => {
     const timeout = window.setTimeout(failed, 90000);
@@ -35,8 +37,10 @@ function getEngine(retry = true): Promise<Worker> {
     worker.onerror = failed;
     worker.onmessage = ({data}) => {
       if (data.type === 'error') failed();
-      if (data.type !== 'ready') return;
+      if (data.type !== 'ready' || engine !== worker) return;
       clearTimeout(timeout);
+      worker.onmessage = null;
+      worker.onerror = () => { if (engine === worker) dispose(); };
       ready = true;
       resolve(worker);
     };
@@ -53,41 +57,46 @@ export function prepareVoice() {
 }
 
 export function neuralPlayer(lang: string, voice: Speaker, chunks: string[], speed: number,
-  finish: (message?: string) => void, status: (message: string) => void) {
+  finish: (message?: string, scheduled?: boolean) => void, status: (message: string) => void) {
   clearTimeout(release);
+  const context = new AudioContext();
   const pending = getEngine();
   let worker: Worker | undefined;
-  const context = new AudioContext();
   let closed = false;
   let until = 0;
   let index = 0;
   let job = 0;
   let active = 0;
   let complete = false;
+  let scheduled = false;
   let expected = 0;
   let received = 0;
   let timeout: number;
+  let resumeTimeout: number;
   function stop() {
     if (closed) return;
     closed = true;
     clearTimeout(timeout);
+    clearTimeout(resumeTimeout);
     if (worker) {
       worker.onmessage = null;
       worker.onerror = null;
       worker.postMessage({type:'stop'});
     }
     release = window.setTimeout(dispose, 300000);
-    void context.close();
+    void context.close().catch(() => {});
   }
-  function fail() {
+  function fail(message?: string) {
     if (closed) return;
     stop();
     dispose();
-    finish('Neural playback failed. Try a basic voice or reload and try again.');
+    finish(message ?? (scheduled
+      ? 'Playback stopped before the end. Try again or choose another voice.'
+      : 'Neural playback failed. Try a basic voice or reload and try again.'), scheduled);
   }
   function watch() {
     clearTimeout(timeout);
-    timeout = window.setTimeout(fail, 90000);
+    timeout = window.setTimeout(() => fail(), 90000);
   }
   function next() {
     job = ++serial;
@@ -123,6 +132,7 @@ export function neuralPlayer(lang: string, voice: Speaker, chunks: string[], spe
         const lead = until === 0 && chunks.length > 2 ? 1.4 : 0.06;
         until = Math.max(until, context.currentTime + lead);
         source.start(until);
+        scheduled = true;
         until += buffer.duration;
         status('Playing');
       } catch { fail(); }
@@ -133,15 +143,16 @@ export function neuralPlayer(lang: string, voice: Speaker, chunks: string[], spe
       advance();
     }
   };
-  void context.resume().catch(fail);
+  resumeTimeout = window.setTimeout(() => fail('Audio could not start automatically. Tap Read aloud to try again.'), 10000);
+  void context.resume().then(() => clearTimeout(resumeTimeout), () => fail());
   status(ready ? 'Preparing speech…' : 'Loading the voice model…');
   void pending.then(instance => {
     if (closed) return;
     worker = instance;
-    worker.onerror = fail;
+    worker.onerror = () => fail();
     worker.onmessage = receive;
     status('Preparing speech…');
     next();
-  }).catch(fail);
-  return {stop, pause:()=>void context.suspend().catch(fail), resume:()=>void context.resume().catch(fail)};
+  }).catch(() => fail());
+  return {stop, pause:()=>void context.suspend().catch(() => fail()), resume:()=>void context.resume().catch(() => fail())};
 }

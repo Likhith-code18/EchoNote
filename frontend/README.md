@@ -37,14 +37,14 @@ limits, retention, synthetic integration checks and deployment boundaries.
 
 ## Study and meeting tools
 
-Open a completed transcript in **Transcribe** or **History**.
+Open a completed transcript in **Transcribe** or **History**, then select **Transcript tools**.
 
-- **Study Mode** creates a summary, revision notes, flip cards and multiple-choice questions with explanations and scoring. **Mind map** shares the study result. Select a topic to explore it.
+- **Study Mode** creates a summary, revision notes, flip cards and multiple-choice questions with explanations and scoring. When the AI is unavailable, Study Mode offers fill-in-the-blank exercises from the original transcript. **Mind map** generates its own topic branches.
 - **Translation** creates translated notes rather than a verbatim translation. Choose a notes language before generating. **Meeting assistant** extracts decisions, action items, owners and due dates. Blank fields mean the information was not returned.
-- **Download PDF** exports the current notes or meeting report as a paginated image-based PDF, which preserves browser-shaped Indic text. The text is not searchable. Download before leaving the view. Study results and quiz progress are temporary.
+- **Download PDF** exports the current notes or meeting report as a paginated image-based PDF, which preserves browser-shaped Indic text. The text is not searchable. Study results and quiz progress are stored in the current browser when local storage is available.
 - **Chapters** groups transcript segments using changes in vocabulary, transition phrases and elapsed time. Select a chapter to jump to its text. **Ask AI → Proof Mode** shows exact matching quotations returned for an answer. Matching text does not guarantee the interpretation is correct. Times are approximate segment starts, not word-level timestamps or links into stored audio.
 - New recordings use a local pitch-based speaker estimate per segment. Speaker numbers are anonymous, session-specific guesses. Similar voices, rapid turn-taking, noise and overlap can cause mistakes. Use the menu on each segment to correct it. Corrections stay in the current browser. Older transcripts can be labeled manually.
-- **Ask by voice** uses the mic inside Ask AI when not recording a session. Stop to submit or cancel to discard. The question sends automatically at 25 seconds, and the reply plays when browser permissions allow it. Voice questions use the transcription service, then Ask AI. You can replay answers with Read aloud.
+- **Ask by voice** uses the mic inside Ask AI when not recording a session. Stop to transcribe your question, or cancel to discard the recording. Capture stops after 25 seconds. Review or edit the text before sending it to Ask AI. You can replay answers with Read aloud.
 - **Install EchoNote** in the header opens the browser install prompt or device instructions. After a successful online visit, the app shell and this browser's saved History can work offline. Transcription, questions and generated materials require connectivity and available service quota.
 
 The study, translation and meeting buttons share the Ask AI service. Transcripts are sent on generation. Review output against the original. Long recordings use excerpts and requests over 120,000 bytes are rejected.
@@ -76,4 +76,31 @@ After building, run `python scripts/prepare-voices.py dist-groq` from this direc
 The assets come from [Oomni's Apache-licensed demo](https://huggingface.co/spaces/Oomni/mithi-tiny-demo) and [model](https://huggingface.co/Oomni/mithi-tiny). See mithi/README.md, CREDITS.md, LICENSE and vendor licenses in the generated directory. The eSpeak component is GPL-3.0, with [source here](https://github.com/echogarden-project/espeak-ng-emscripten). EchoNote's MIT license covers its own code.
 
 The preparation script builds a single graphs-v1.bin and a modified speech-v4.mjs from pinned upstream inputs. Deploy them together and use vercel-voices.json as the deployment root vercel.json. Change the versioned filenames when changing the contents, since clients can cache them for a week. Audio buffers and input text are not stored in the model cache.
-For Ask AI, also deploy serverless/ask.mjs as api/ask.mjs. It shares the server-only GROQ_API_KEY. Both handlers restrict the browser origin to the production domain. The per-instance question limit is best effort. Provider quotas still apply.
+For Ask AI and Learning Studio, keep `serverless/ask.mjs` and
+`serverless/learning.mjs` together in the deployment source and create
+`api/ask.mjs` with `export { default } from '../serverless/ask.mjs';`.
+The Ask route uses the same server-only `GROQ_API_KEY` as transcription. Both handlers restrict the browser origin to the production domain. The per-instance question limit is best effort. Provider quotas still apply.
+
+## Learning Studio
+
+The hosted-mode build and the local Studio build use the same learning endpoint.
+Open Learning Studio after transcribing a file or import a PDF, PPTX, DOCX,
+text file, or supported image. For scans, select English, Kannada, Hindi, or
+Bengali before importing. Review extracted text before relying on it.
+
+Choose sources, then use Second Brain, Viva, Teach Me Back, Exam Prep, or
+Personal Tutor. Answers show matching excerpts. A matching excerpt is evidence
+of what the source says and does not independently verify the source or the
+model's interpretation. EchoNote can withhold unsupported sections.
+
+Documents, bookmarks and the revision queue are stored in this browser. When
+requesting AI help, EchoNote sends selected text excerpts and your question to the
+existing provider. Enable original audio retention before starting a new
+recording or upload if you want to replay timestamped evidence. Turning off
+retention prevents future saves. Delete the transcript to remove its saved audio.
+
+In Transcribe, Live Classroom can translate finalized speech in batches. Its
+Doubt Bookmark saves a timestamp so Learning Studio can review the preceding
+45 seconds once the recording finishes. Translation, transcription and study
+generation share the configured provider's free quotas. OCR downloads its
+recognition assets on first use.

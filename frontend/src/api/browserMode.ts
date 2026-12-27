@@ -1,4 +1,6 @@
+import { subtitleText } from '../utils/transcript';
 import type { ActivityItem, SessionRecord, SttConfig } from '../types/stt';
+import {audioKey,keepAudio,saveValue} from '../utils/learningStore';
 import { speakerFor } from '../utils/workspace';
 import { encodeWav } from '../utils/wavRecorder';
 
@@ -29,19 +31,28 @@ function read<T>(key: string, fallback: T): T {
 const savedSettings = browserMode
   ? read<Partial<SttConfig> & { browserModel?: BrowserModel }>(settingsKey, {})
   : {};
-const { browserModel: savedModel, ...settings } = savedSettings;
+function validCaptureTiming(duration: unknown, overlap: unknown) {
+  return typeof duration === 'number' && Number.isFinite(duration) && duration >= 0.25 && duration <= 30
+    && typeof overlap === 'number' && Number.isFinite(overlap) && overlap >= 0 && duration - overlap >= 0.25;
+}
 
+const savedTimingIsValid = validCaptureTiming(
+  savedSettings.audio_chunk_duration_seconds, savedSettings.audio_chunk_overlap_seconds,
+);
 let config: SttConfig = {
-  stt_language: '', stt_deduplicate_overlaps: true,
-  audio_sample_rate_hz: 16000, audio_chunk_duration_seconds: 8, audio_chunk_overlap_seconds: 1,
-  ...settings,
-  local_whisper_model_size: supportedModel(savedModel),
+  stt_language: typeof savedSettings.stt_language === 'string' ? savedSettings.stt_language : '',
+  stt_deduplicate_overlaps: savedSettings.stt_deduplicate_overlaps !== false,
+  audio_sample_rate_hz: 16000,
+  audio_chunk_duration_seconds: savedTimingIsValid ? savedSettings.audio_chunk_duration_seconds! : 8,
+  audio_chunk_overlap_seconds: savedTimingIsValid ? savedSettings.audio_chunk_overlap_seconds! : 1,
+  local_whisper_model_size: supportedModel(savedSettings.browserModel ?? savedSettings.local_whisper_model_size),
 };
 
 const activities: ActivityItem[] = [];
 const temporary = new Map<string, SessionRecord>();
 let active: SessionRecord | null = null;
 let expected = 0;
+let pendingChunk: SessionRecord | null = null;
 let worker: { model: BrowserModel; engine: Worker } | undefined;
 
 function recognize(samples: Float32Array, language: string, model: BrowserModel): Promise<string> {
@@ -79,7 +90,9 @@ function recognize(samples: Float32Array, language: string, model: BrowserModel)
     }
     engine.addEventListener('message', receive);
     engine.addEventListener('error', crash);
-    engine.postMessage({ id, samples, language, model }, [samples.buffer]);
+    // Keep the decoded samples available for timestamps and speaker estimates.
+    const input = samples.slice();
+    engine.postMessage({ id, samples: input, language, model }, [input.buffer]);
   });
 }
 
@@ -94,9 +107,7 @@ async function recognizeWithGroq(samples: Float32Array, session: SessionRecord) 
   if (response.status === 429) throw new Error('The free transcription quota is busy. Try again later.');
   if (!response.ok) throw new Error('Server transcription is temporarily unavailable.');
   const payload: { text: string; language?: string; parts?: {text:string;start:number;end:number}[] } = await response.json();
-  if (payload.text.trim() && payload.language && !session.detected_language) {
-    session.detected_language = payload.language;
-  }
+  if (typeof payload?.text !== 'string') throw new Error('The transcription service returned an invalid response.');
   return payload;
 }
 
@@ -139,7 +150,7 @@ function save(session: SessionRecord, error?: string) {
 
 const tokens = (text: string) => text.trim().split(/\s+/u).filter(Boolean);
 const normalized = (word: string) => word.normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}]/gu, '');
-async function add(session: SessionRecord, audio: Float32Array, index: number) {
+async function add(session: SessionRecord, audio: Float32Array, index: number, checkActive?: () => void) {
   const settings = session.capture_config!;
   const start = index * (settings.duration - settings.overlap);
   const end = start + audio.length / settings.rate;
@@ -148,8 +159,10 @@ async function add(session: SessionRecord, audio: Float32Array, index: number) {
   for (const sample of audio) peak = Math.max(peak, Math.abs(sample));
   const result = peak >= 0.001 && groqMode ? await recognizeWithGroq(audio, session) : null;
   const raw = peak < 0.001 ? '' : result?.text ?? await recognize(audio, session.language, supportedModel(session.browser_model));
+  checkActive?.();
   const latency = Math.round(performance.now() - before);
   const words = tokens(raw);
+  if (words.length && result?.language && !session.detected_language) session.detected_language = result.language;
   const previous = tokens(session.transcript).slice(-12).map(normalized);
   let skip = 0;
   if (settings.overlap > 0 && session.stitching_enabled && session.segments.at(-1)?.chunk_index === index - 1) {
@@ -192,9 +205,9 @@ export const localApi = {
   status: () => ({ active_session: structuredClone(active), config: { ...config }, activities: activities.slice(0, 30) }),
   sessions: () => [...temporary.values(), ...history()].sort((a, b) => b.created_at.localeCompare(a.created_at)),
   update(patch: Partial<SttConfig>) {
-    const next = { ...config, ...patch };
+    const next = { ...config, ...patch, audio_sample_rate_hz: 16000 };
     next.local_whisper_model_size = supportedModel(next.local_whisper_model_size);
-    if (next.audio_chunk_duration_seconds > 30 || next.audio_chunk_duration_seconds - next.audio_chunk_overlap_seconds < 0.25) {
+    if (!validCaptureTiming(next.audio_chunk_duration_seconds, next.audio_chunk_overlap_seconds)) {
       throw new Error('Choose a window up to 30 seconds and a step of at least 0.25 seconds.');
     }
     config = next;
@@ -209,14 +222,28 @@ export const localApi = {
   },
   async chunk(id: string, blob: Blob, index: number) {
     const session = active;
-    if (!session || session.id !== id || index !== expected) throw new Error('Recording session changed.');
-    const result = await add(session, await decode(blob), index);
-    if (active !== session) throw new Error('Recording closed.');
-    expected++;
-    return result;
+    if (!session || session.id !== id || index !== expected || pendingChunk === session) {
+      throw new Error('Recording session changed.');
+    }
+    const checkActive = () => {
+      if (active !== session) throw new Error('Recording closed.');
+    };
+    pendingChunk = session;
+    try {
+      const audio = await decode(blob);
+      checkActive();
+      const result = await add(session, audio, index, checkActive);
+      checkActive();
+      expected++;
+      return result;
+    } finally {
+      if (pendingChunk === session) pendingChunk = null;
+    }
   },
   stop(id: string, count: number, incomplete: boolean) {
-    if (!active || active.id !== id || (!incomplete && count !== expected)) throw new Error('Recording session changed.');
+    if (!active || active.id !== id || (!incomplete && (count !== expected || pendingChunk === active))) {
+      throw new Error('Recording session changed.');
+    }
     const session = active;
     active = null;
     return save(session, incomplete ? 'Recording interrupted. Some audio may be missing.' : undefined);
@@ -226,38 +253,40 @@ export const localApi = {
     const samples = await decode(file).catch(() => {
       throw new Error('Could not read this audio track. Try another browser or upload a WAV file.');
     });
+    if(groqMode) session.capture_config={...session.capture_config!,duration:30};
     const { rate, duration, overlap } = session.capture_config!;
     const window = Math.round(rate * duration);
     const step = window - Math.round(rate * overlap);
+    let error: string | undefined;
     for (let offset = 0, index = 0; offset < samples.length; offset += step, index++) {
       const end = Math.min(offset + window, samples.length);
-      await add(session, samples.slice(offset, end), index);
+      try { await add(session, samples.slice(offset, end), index); }
+      catch (cause) {
+        if (!session.transcript.trim()) throw cause;
+        error = (cause instanceof Error ? cause.message : 'Transcription was interrupted.') +
+          ' The completed portion is saved below.';
+        break;
+      }
       if (end === samples.length) break;
     }
-    return save(session);
+    const result=save(session,error);
+    if(keepAudio()) {
+      try {await saveValue(audioKey(session.id),file)} catch {/* Transcript stays available. */}
+    }
+    return result;
   },
   delete(id: string) {
-    localStorage.removeItem('echo-labels-'+id);
-    if (temporary.delete(id)) return;
-    localStorage.setItem(historyKey, JSON.stringify(history().filter(item => item.id !== id)));
+    if (!temporary.delete(id)) {
+      localStorage.setItem(historyKey, JSON.stringify(history().filter(item => item.id !== id)));
+    }
+    try { localStorage.removeItem('echo-labels-'+id); } catch { /* Speaker labels are optional. */ }
   },
 };
-
-function cueTime(seconds: number, separator: string) {
-  const ms = Math.round(seconds * 1000);
-  const time = [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60];
-  return time.map(value => String(value).padStart(2, '0')).join(':') + separator + String(ms % 1000).padStart(3, '0');
-}
 
 export function localExport(session: SessionRecord, format: Format) {
   let text = session.transcript + '\n';
   if (format === 'json') text = JSON.stringify(session, null, 2);
   if (format === 'md') text = '# ' + session.title + '\n\n' + text;
-  if (format === 'vtt' || format === 'srt') {
-    const separator = format === 'srt' ? ',' : '.';
-    text = (format === 'vtt' ? 'WEBVTT\n\n' : '') + session.segments.map((item, index) =>
-      [String(index + 1), cueTime(item.start_seconds!, separator) + ' --> ' + cueTime(item.end_seconds!, separator), item.text].join('\n'),
-    ).join('\n\n');
-  }
+  if (format === 'vtt' || format === 'srt') text = subtitleText(session.segments, format);
   return 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
 }
